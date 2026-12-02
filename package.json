@@ -1,0 +1,14 @@
+{
+  "name": "gridpulse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GridPulse: urban microgrid, outage dispatch and EV load-balancing simulator (zero-build).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs 4180",
+    "test": "node --test \"tests/unit/**/*.test.mjs\"",
+    "test:e2e": "playwright test",
+    "screenshots": "node scripts/screenshots.mjs"
+  }
+}
