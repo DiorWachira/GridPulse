@@ -10,5 +10,8 @@
     "test": "node --test \"tests/unit/**/*.test.mjs\"",
     "test:e2e": "playwright test",
     "screenshots": "node scripts/screenshots.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
   }
 }

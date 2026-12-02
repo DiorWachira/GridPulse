@@ -87,7 +87,7 @@ export function createScene(svg) {
   function build(net) {
     const W = window.innerWidth;
     const H = Math.max(window.innerHeight, 560);
-    const horizon = 78;
+    const horizon = window.innerHeight > 860 ? 90 : 74;
     const rand = rng(seedOf(net.id));
     groups = new Map();
     conductors = [];
@@ -177,6 +177,9 @@ export function createScene(svg) {
 
 /** Steel cross-arm in the foreground, overlapping the map frame. */
 export function drawCrossarm(svg) {
+  const W = 300;
+  const scale = (svg.clientWidth || 236) / W;
+  const H = Math.max(190, (svg.clientHeight || 190) / scale);
   const steel = '#8496ae';
   const dark = '#3c4b60';
   const x0 = 34;
@@ -192,8 +195,17 @@ export function drawCrossarm(svg) {
     const [a, b] = i % 2 ? [topAt(i / n), botAt((i + 1) / n)] : [botAt(i / n), topAt((i + 1) / n)];
     arm += `M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`;
   }
-  const legs = 'M14 190L26 0M44 190L34 0M14 190L41 150L18 118L39 92L20 62L37 40L22 20';
-  svg.setAttribute('viewBox', '0 0 300 190');
+  // Two legs with cross-bracing, running out of the bottom of the frame.
+  let legs = `M${26 - H * 0.02} ${H}L26 0M${34 + H * 0.02} ${H}L34 0`;
+  for (let y = 14, side = 0; y < H; side ^= 1) {
+    const next = y + 26 + y * 0.06;
+    const xa = side ? 34 + y * 0.02 : 26 - y * 0.02;
+    const xb = side ? 26 - next * 0.02 : 34 + next * 0.02;
+    legs += `M${xa.toFixed(1)} ${y.toFixed(1)}L${xb.toFixed(1)} ${next.toFixed(1)}`;
+    y = next;
+  }
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('preserveAspectRatio', 'xMinYMin meet');
   svg.innerHTML =
     `<path d="${legs}${arm}" fill="none" stroke="#04070c" stroke-width="6" stroke-linejoin="round"/>` +
     `<path d="${legs}${arm}" fill="none" stroke="${dark}" stroke-width="3" stroke-linejoin="round"/>` +

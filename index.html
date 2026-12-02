@@ -109,14 +109,14 @@
           <input type="range" id="scrubber" min="0" max="1439" step="1" />
           <div class="ticks" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
         </div>
-        <ul class="chart-key" aria-label="Chart series">
-          <li><i class="ln load"></i>Load</li>
-          <li><i class="ln bulk"></i>Bulk supply</li>
-          <li><i class="ln ren"></i>Solar</li>
-          <li><i class="bar bess"></i>Battery net</li>
-        </ul>
         <button type="button" class="btn quiet small" id="btnTable" aria-haspopup="dialog">Table</button>
       </div>
+      <ul class="chart-key" aria-label="Chart series">
+        <li><i class="ln load"></i>Load</li>
+        <li><i class="ln bulk"></i>Bulk supply</li>
+        <li><i class="ln ren"></i>Solar</li>
+        <li><i class="bar bess"></i>Battery net</li>
+      </ul>
       <div class="chart-wrap"><canvas id="chart" tabindex="0" role="img" aria-label="Generation, demand and frequency. Use left and right arrow keys to read values."></canvas><div class="chart-tip" id="chartTip" hidden></div></div>
     </section>
   </div>
