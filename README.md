@@ -2,7 +2,7 @@
 
 **Urban microgrid, outage dispatch and EV load-balancing simulator.**
 
-> Status: in design. The simulator is not here yet.
+> Status: in development. The design and plan are in [docs](docs).
 
 ## The problem
 
