@@ -161,7 +161,7 @@ select { width: 100%; min-width: 0; background: var(--panel-2); border: 1px soli
 /* ---------------------------------------------------------------- stage */
 .stage { grid-area: stage; position: relative; min-height: 0; }
 .map { position: absolute; inset: 0; background: #070b12; outline: 1px solid var(--line); overflow: hidden; }
-.crossarm { position: absolute; left: -2px; top: -34px; width: 236px; height: calc(100% + 34px); pointer-events: none; z-index: 3; overflow: hidden; }
+.crossarm { position: absolute; left: -2px; top: -26px; width: 236px; height: calc(100% + 26px); pointer-events: none; z-index: 3; overflow: hidden; }
 .legend { position: absolute; left: 46px; bottom: 12px; z-index: 4; display: flex; flex-wrap: wrap; gap: 3px 14px; background: var(--panel); border: 1px solid var(--line); padding: 5px 10px; font-size: var(--t-sm); color: var(--ink-2); border-radius: 3px; max-width: min(350px, calc(100% - 120px)); }
 .legend li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .k { width: 20px; height: 0; border-top: 4px solid; display: inline-block; }
@@ -312,15 +312,18 @@ th:first-child, td:first-child { text-align: left; }
   .invite, .toasts { bottom: 214px; }
   .drill { min-height: 52px; padding-block: 3px 5px; }
   .reed svg { height: 56px; }
+  .crossarm { top: -8px; height: calc(100% + 8px); }
   .tile svg { height: 18px; }
 }
 @media (max-width: 1080px) {
-  body { overflow: auto; }
+  body { overflow: auto; position: relative; }
+  .scene { position: absolute; height: 100dvh; }
   .app { height: auto; grid-template: none / minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'top top' 'metrics metrics' 'stage stage' 'dock dock' 'left right'; padding-bottom: 12px; }
   .stage { height: 56vh; min-height: 360px; }
   .metrics { grid-template-columns: minmax(0, 1fr); }
   .reed { border-right: 0; border-bottom: 1px solid var(--line); }
   .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tile:last-child { grid-column: span 2; }
   .tile + .tile { border-left: 0; }
   .tile { border-top: 1px solid var(--line); }
   .spans, .log { max-height: 380px; }
@@ -330,7 +333,7 @@ th:first-child, td:first-child { text-align: left; }
   .toasts, .invite { bottom: 16px; }
 }
 @media (max-width: 640px) {
-  .app { grid-template: none / minmax(0, 1fr); grid-template-areas: 'top' 'metrics' 'stage' 'dock' 'left' 'right'; }
+  .app { grid-template: none / minmax(0, 1fr); grid-template-areas: 'top' 'stage' 'left' 'metrics' 'dock' 'right'; }
   .brand { width: 100%; }
   .wx { order: 3; flex: 1 1 100%; justify-content: space-between; min-height: 44px; }
   .top-actions { flex: 1 1 100%; }
@@ -338,6 +341,7 @@ th:first-child, td:first-child { text-align: left; }
   #presets { width: 100%; }
   #presets button { flex: 1; }
   .tiles { grid-template-columns: 1fr 1fr; }
+  .tile:last-child { grid-column: 1 / -1; }
   .reed { grid-template-columns: minmax(0, 1fr); padding: 10px 14px; gap: 6px; }
   .reed-read { display: flex; align-items: baseline; justify-content: space-between; }
   .dock { height: auto; }

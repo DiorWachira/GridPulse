@@ -167,7 +167,7 @@ export function createSpans(onSelect) {
         const out = feederOut(f);
         if (r.id.data !== f.id) r.id.data = f.id;
         setText(r.sub, out ? `${f.voltageKv} kV` : `${Math.abs(f.flowMw).toFixed(0)} MW ${f.tempC.toFixed(0)}°C`);
-        setText(r.pct, f.faulted ? 'Fault' : f.tripped ? 'Tripped' : `${f.thermalLoadPct.toFixed(0)}%`);
+        setText(r.pct, f.faulted ? 'Fault' : f.tripped ? 'Tripped' : `${Math.floor(f.thermalLoadPct)}%`);
         r.li.className = out ? 'is-out' : '';
         const b = out ? 'out' : band(f.thermalLoadPct);
         r.span.setAttribute('stroke', COLOR[b]);
@@ -183,9 +183,9 @@ export function createSpans(onSelect) {
 
 const tierString = (tier) => svgEl('string', '0 0 26 40', insulator(13, 3, 4 - tier, 10, 9.5, tier === 1 ? '#67e8f9' : '#8fa1b8'));
 
-function breakerButton(id, closed, label, locked, onclick) {
+function breakerButton(id, closed, label, onclick) {
   const svg = svgEl('', '0 0 52 24', '<path d="M2 12H14M38 12H50" stroke="currentColor" stroke-width="2.4"/><circle cx="14" cy="12" r="3" fill="currentColor"/><circle cx="38" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path class="blade" d="M14 12H37" stroke="currentColor" stroke-width="2.6"/>');
-  return h('button', { type: 'button', class: 'breaker', role: 'switch', id, 'aria-checked': String(closed), 'aria-label': label, 'aria-disabled': locked ? 'true' : null, onclick }, svg, closed ? 'Closed' : 'Open');
+  return h('button', { type: 'button', class: 'breaker', role: 'switch', id, 'aria-checked': String(closed), 'aria-label': label, onclick }, svg, closed ? 'Closed' : 'Open');
 }
 
 export function createInspector({ act }) {
@@ -234,7 +234,7 @@ export function createInspector({ act }) {
     const out = [
       h('div', { class: 'asset-title' }, h('p', {}, `${TYPE_NAMES[n.type]}${tier}`), isLoad ? tierString(n.priorityTier) : null),
       facts,
-      h('div', { class: 'ctl' }, h('span', {}, 'Circuit breaker'), breakerButton('ctlBreaker', n.breakerClosed, `Circuit breaker of ${n.name}`, n.faulted, () => act.breaker(n.id, !cur(act.state()).breakerClosed))),
+      h('div', { class: 'ctl' }, h('span', {}, 'Circuit breaker'), breakerButton('ctlBreaker', n.breakerClosed, `Circuit breaker of ${n.name}`, () => act.breaker(n.id, !cur(act.state()).breakerClosed))),
     ];
     if (isLoad) {
       const eff = effectiveShedPct(n);
@@ -283,7 +283,7 @@ export function createInspector({ act }) {
     return [
       h('div', { class: 'asset-title' }, h('p', {}, `${f.voltageKv} kV ${f.isTieLine ? 'tie-line' : 'feeder'} between ${a} and ${b}`)),
       h('dl', { class: 'facts' }, fact('Flow', (s) => `${Math.abs(cur(s).flowMw).toFixed(1)} MW`), fact('Rating', () => `${f.thermalLimitMw} MW`), fact('Loading', (s) => `${cur(s).thermalLoadPct.toFixed(0)}%`), fact('Conductor', (s) => `${cur(s).tempC.toFixed(0)} °C`), fact('Reactance', () => `${f.impedance} pu`), fact('Relay', (s) => (cur(s).overloadS > 0 ? `${Math.max(0, 3 - cur(s).overloadS).toFixed(1)} s` : 'quiet'))),
-      h('div', { class: 'ctl' }, h('span', {}, f.isTieLine ? 'Tie-switch' : 'Line switch'), breakerButton('ctlBreaker', shut, `Switch of feeder ${f.id}`, f.faulted, () => act.feeder(f.id, !(cur(act.state()).switchClosed && !cur(act.state()).tripped)))),
+      h('div', { class: 'ctl' }, h('span', {}, f.isTieLine ? 'Tie-switch' : 'Line switch'), breakerButton('ctlBreaker', shut, `Switch of feeder ${f.id}`, () => act.feeder(f.id, !(cur(act.state()).switchClosed && !cur(act.state()).tripped)))),
       f.faulted ? h('p', { class: 'msg' }, 'Faulted and locked out. It cannot be reclosed.') : null,
       f.tripped && !f.faulted ? h('p', { class: 'msg' }, 'Tripped on overload. Closing the switch recloses it.') : null,
     ].filter(Boolean);

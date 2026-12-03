@@ -107,7 +107,10 @@ function along(coords, cum, t) {
 function webglAvailable() {
   try {
     const c = document.createElement('canvas');
-    return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
+    const gl = c.getContext('webgl2') || c.getContext('webgl');
+    // Hand the probe context back at once: browsers cap how many can be live.
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(gl);
   } catch {
     return false;
   }
@@ -137,6 +140,8 @@ export async function createGridMap({ container, tip, onSelect, reducedMotion = 
   map.on('error', () => {});
   map.getCanvas().setAttribute('aria-label', 'Map. Use the Asset list to select equipment by keyboard.');
 
+  // One instance for good: a new extension each frame would recompile the shader each frame.
+  const dash = [new deck.PathStyleExtension({ dash: true })];
   let net = null;
   let state = null;
   let selected = null;
@@ -191,7 +196,7 @@ export async function createGridMap({ container, tip, onSelect, reducedMotion = 
       }
     }
 
-    const { PathLayer, ScatterplotLayer, TextLayer, PathStyleExtension } = deck;
+    const { PathLayer, ScatterplotLayer, TextLayer } = deck;
     const sel = selected;
     const selFeeder = sel?.feeder ? state.feeders.filter((f) => f.id === sel.feeder) : [];
     const selNode = sel?.node ? state.nodes.filter((n) => n.id === sel.node) : [];
@@ -202,7 +207,7 @@ export async function createGridMap({ container, tip, onSelect, reducedMotion = 
     return [
       new PathLayer({ ...common, id: 'casing', data: state.feeders, getPath: (f) => f.coords, getColor: [4, 7, 12, 220], getWidth: (f) => width(f) + 3.5, widthUnits: 'pixels', capRounded: true, jointRounded: true }),
       new PathLayer({ ...common, id: 'selected-feeder', data: selFeeder, getPath: (f) => f.coords, getColor: [255, 255, 255, 230], getWidth: (f) => width(f) + 5, widthUnits: 'pixels', capRounded: true }),
-      new PathLayer({ ...common, id: 'feeders-out', data: dead, getPath: (f) => f.coords, getColor: (f) => (f.tripped ? [...RGB.crit, 170] : [...RGB.out, 190]), getWidth: 2, widthUnits: 'pixels', getDashArray: [4, 4], extensions: [new PathStyleExtension({ dash: true })], updateTriggers: { getColor: dead.map((f) => f.tripped).join() } }),
+      new PathLayer({ ...common, id: 'feeders-out', data: dead, getPath: (f) => f.coords, getColor: (f) => (f.tripped ? [...RGB.crit, 170] : [...RGB.out, 190]), getWidth: 2, widthUnits: 'pixels', getDashArray: [4, 4], extensions: dash, updateTriggers: { getColor: dead.map((f) => f.tripped).join() } }),
       new PathLayer({ ...common, id: 'feeders', data: live, getPath: (f) => f.coords, getColor: colorOf, getWidth: width, widthUnits: 'pixels', capRounded: true, jointRounded: true, updateTriggers: { getColor: now } }),
       new PathLayer({ id: 'feeder-hit', data: state.feeders, pickable: true, getPath: (f) => f.coords, getColor: [0, 0, 0, 1], getWidth: 16, widthUnits: 'pixels', onHover: hover, onClick: pick, parameters: { depthTest: false } }),
       new ScatterplotLayer({ ...common, id: 'pulse-halo', data: pulses.slice(), getPosition: (p) => p.position, getRadius: (p) => p.r + 1.8, radiusUnits: 'pixels', filled: false, stroked: true, getLineColor: (p) => [...p.tint, 90], getLineWidth: 1, lineWidthUnits: 'pixels' }),

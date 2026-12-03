@@ -374,10 +374,11 @@ function tick(now) {
       const dtMin = DT * sim.speed;
       sim.minutes = (sim.minutes + dtMin) % (1440 * 1000);
       solver.step(sim.state, env(), DT, dtMin);
-      if (sim.autopilot) runAutopilot();
       const m = sim.state.metrics;
       chart.push({ min: sim.minutes, load: m.servedMw, bulk: m.bulkMw, ren: m.renewableMw, bess: m.bessMw, hz: sim.state.freqHz });
     }
+    // At most one plan per frame, however far the clock had to catch up.
+    if (sim.autopilot) runAutopilot();
     drainEvents();
   }
   reed.update(sim.state.freqHz, real);
