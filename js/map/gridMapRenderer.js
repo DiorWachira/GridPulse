@@ -31,6 +31,9 @@ export function band(pct) {
 
 export const feederOut = (f) => !f.energized || f.tripped || !f.switchClosed;
 
+/** Sources run up to 100% of rating by design; only transformers feeding load get a heat ring. */
+const NO_HEAT = new Set(['BULK_SUB', 'BESS', 'SOLAR_GEN']);
+
 const RADIUS = { BULK_SUB: 10, SUBSTATION: 8, CRITICAL_LOAD: 8, COMMERCIAL: 6.5, RESIDENTIAL: 6.5, SOLAR_GEN: 7, BESS: 7.5 };
 
 export function nodeDark(n) {
@@ -212,7 +215,7 @@ export async function createGridMap({ container, tip, onSelect, reducedMotion = 
       new PathLayer({ id: 'feeder-hit', data: state.feeders, pickable: true, getPath: (f) => f.coords, getColor: [0, 0, 0, 1], getWidth: 16, widthUnits: 'pixels', onHover: hover, onClick: pick, parameters: { depthTest: false } }),
       new ScatterplotLayer({ ...common, id: 'pulse-halo', data: pulses.slice(), getPosition: (p) => p.position, getRadius: (p) => p.r + 1.8, radiusUnits: 'pixels', filled: false, stroked: true, getLineColor: (p) => [...p.tint, 90], getLineWidth: 1, lineWidthUnits: 'pixels' }),
       new ScatterplotLayer({ ...common, id: 'pulse-core', data: pulses.slice(), getPosition: (p) => p.position, getRadius: (p) => p.r, radiusUnits: 'pixels', getFillColor: (p) => [...p.tint, 245] }),
-      new ScatterplotLayer({ ...common, id: 'heat', data: state.nodes.filter((n) => n.energized && n.thermalPct >= 75 && n.type !== 'BULK_SUB'), getPosition: (n) => n.coords, getRadius: (n) => RADIUS[n.type] + 4 + Math.min(14, (n.thermalPct - 75) * 0.28), radiusUnits: 'pixels', filled: true, getFillColor: (n) => [...RGB[band(n.thermalPct)], 34], stroked: true, getLineColor: (n) => [...RGB[band(n.thermalPct)], n.thermalPct >= 100 ? 255 * blink : 190], getLineWidth: 1.6, lineWidthUnits: 'pixels', updateTriggers: { getRadius: now, getLineColor: now, getFillColor: now } }),
+      new ScatterplotLayer({ ...common, id: 'heat', data: state.nodes.filter((n) => n.energized && n.thermalPct >= 75 && !NO_HEAT.has(n.type)), getPosition: (n) => n.coords, getRadius: (n) => RADIUS[n.type] + 4 + Math.min(14, (n.thermalPct - 75) * 0.28), radiusUnits: 'pixels', filled: true, getFillColor: (n) => [...RGB[band(n.thermalPct)], 34], stroked: true, getLineColor: (n) => [...RGB[band(n.thermalPct)], n.thermalPct >= 100 ? 255 * blink : 190], getLineWidth: 1.6, lineWidthUnits: 'pixels', updateTriggers: { getRadius: now, getLineColor: now, getFillColor: now } }),
       new ScatterplotLayer({ ...common, id: 'selected-node', data: selNode, getPosition: (n) => n.coords, getRadius: (n) => RADIUS[n.type] + 5.5, radiusUnits: 'pixels', filled: false, stroked: true, getLineColor: [255, 255, 255, 255], getLineWidth: 2, lineWidthUnits: 'pixels' }),
       new ScatterplotLayer({ id: 'nodes', data: state.nodes, pickable: true, onHover: hover, onClick: pick, parameters: { depthTest: false }, getPosition: (n) => n.coords, getRadius: (n) => RADIUS[n.type], radiusUnits: 'pixels', stroked: true, getFillColor: (n) => (nodeDark(n) ? [...RGB.ground, 255] : n.type === 'BULK_SUB' ? [...nodeColor(n), 255] : [12, 22, 34, 255]), getLineColor: (n) => [...nodeColor(n), 255], getLineWidth: (n) => (n.priorityTier === 1 ? 3.2 : 2.2), lineWidthUnits: 'pixels', updateTriggers: { getFillColor: now, getLineColor: now } }),
       new ScatterplotLayer({ ...common, id: 'node-core', data: state.nodes.filter((n) => n.type !== 'BULK_SUB' && !nodeDark(n)), getPosition: (n) => n.coords, getRadius: (n) => (LOAD_TYPES.has(n.type) ? (RADIUS[n.type] - 3) * Math.sqrt(Math.max(0, n.demandMw > 0 ? n.servedMw / n.demandMw : 0)) : 2.4), radiusUnits: 'pixels', getFillColor: (n) => [...nodeColor(n), 255], updateTriggers: { getRadius: now, getFillColor: now } }),
