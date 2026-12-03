@@ -94,6 +94,8 @@ export function createGridState(net) {
     events: [],
     eventSeq: 0,
     clockS: 0,
+    /** Bumped on every solve, so views know when values changed. */
+    version: 0,
     metrics: {
       saidiMin: 0,
       saifi: 0,
@@ -474,6 +476,7 @@ function applyFlows(state) {
 
 /** Steady-state solve at the current switching. Frequency is set to nominal wherever supply is adequate. */
 export function solveSteady(state, env) {
+  state.version += 1;
   setDemands(state, env);
   refreshIslands(state);
   for (const isl of state.islands) {
@@ -707,6 +710,7 @@ function updateInstantMetrics(state) {
  */
 export function step(state, env, dtSec, dtMin) {
   state.clockS += dtSec;
+  state.version += 1;
   setDemands(state, env);
   refreshIslands(state);
   for (const isl of state.islands) {
