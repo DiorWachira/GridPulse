@@ -11,21 +11,21 @@ import { spanPath } from './scene.js';
 const SEEN = 'gridpulse.guide.seen';
 
 const STEPS = [
-  { target: '#stage', group: 'map', title: 'This is your grid', text: 'Lines carry power from bulk substations to districts. Moving dots show which way it flows, and faster dots mean the line is working harder.' },
-  { target: '#legend', group: 'map', title: 'Watch the colour', text: 'Green lines are comfortable. Amber lines run above 75% of their rating. Crimson lines are overloaded: after 3 seconds above 105%, the relay opens and their load moves next door.' },
-  { target: '#reed', group: 'metrics', title: 'Frequency is the pulse', text: 'Each reed is tuned to one frequency. The tallest blur marks where the grid is running. Too little supply drags it left, and relays start shedding load.' },
-  { target: '#tiles', group: 'metrics', title: 'Your score', text: 'SAIDI is the average minutes a customer has been without power. Tier-1 uptime covers hospitals, water and data centres. Keep the first low and the second at 100.' },
-  { target: '#spansPanel', group: 'map', title: 'Hot lines sag', text: 'Each row is a real span that droops as it heats, as overhead conductors do. The worst is on top. Click one to inspect it.' },
-  { target: '#inspector', group: 'controls', title: 'Take the controls', text: 'Click anything on the map, or pick it here. Open a breaker, shed part of a district, or set a battery. Discs on the string show priority: three discs is Tier 1.' },
-  { target: '#drills', group: 'controls', title: 'Start a crisis', text: 'Each drill sets the clock and breaks something. With no one at the desk, the evening peak blacks out most of Nairobi within 20 seconds.' },
-  { target: '#stabilizer', group: 'controls', title: 'Ask for help', text: 'The stabilizer dispatches batteries, then switches ties, then solves for the smallest shed. Auto-pilot runs it whenever a limit is close.' },
-  { target: '#logPanel', group: 'controls', title: 'Every move is explained', text: 'The log says what was switched and why, in order. Tier-1 loads are never shed. If a broken line isolates one, the log says so.' },
-  { target: '#dock', group: 'time', title: 'Two clocks', text: 'Drag through the day to change sun and demand. The day runs fast, but relays always run in real seconds, so you have time to act.' },
-  { target: '#weather', group: 'time', title: 'Live weather', text: 'Cloud, sun and temperature come from Open-Meteo for this city. They drive solar output and cooling load. Offline, it says simulated.' },
-  { target: '#btnHelp', group: 'time', title: 'Come back any time', text: 'Press ? for this guide, the keyboard map and a glossary. Now try a drill, then press S.' },
+  { target: '#drills', group: 'controls', title: 'Start here: a crisis drill', text: 'Each drill sets the clock and breaks something. With nobody at the desk, the evening peak blacks out most of Nairobi within 20 seconds.' },
+  { target: '#situation', group: 'controls', title: 'Read the situation line', text: 'It stays pinned at the top and always says what is wrong and what to do next. Red means a line is about to trip.' },
+  { target: '#stabilizer', group: 'controls', title: 'Ask for help', text: 'Stabilize grid dispatches batteries, switches tie-lines, then solves for the smallest load shed. Auto-pilot runs it whenever a limit is close.' },
+  { target: '#reed', group: 'metrics', title: 'Frequency is the pulse', text: 'Each reed is tuned to one frequency, and the tallest marks where the grid is running. Too little supply drags it left, and relays start shedding load.' },
+  { target: '#tiles', group: 'metrics', title: 'Your score', text: 'Each tile says what it measures. Keep SAIDI, the minutes without power, low and Tier-1 uptime at 100.' },
+  { target: '.map-panel', group: 'map', title: 'This is your grid', text: 'Lines carry power from bulk substations to districts. Moving dots show the direction of flow; faster dots mean a line is working harder.' },
+  { target: '#legend', group: 'map', title: 'Watch the colour', text: 'Green is comfortable, amber is above 75% of rating, crimson is overloaded. Dashed lines are out of service.' },
+  { target: '#inspector', group: 'map', title: 'Take the controls', text: 'Click anything on the map, or pick it here. Each control says what it does. The discs on the string show priority: three discs is Tier 1.' },
+  { target: '#dock', group: 'time', title: 'Two clocks', text: 'Drag through the day to change sun and demand. The day runs fast, but relays always count real seconds, so you have time to act.' },
+  { target: '#spansPanel', group: 'map', title: 'Hot lines sag', text: 'Real conductors droop as they heat. The worst line is on top. Click one to inspect it.' },
+  { target: '#logPanel', group: 'controls', title: 'Every move is explained', text: 'The log records each switch, relay and stabilizer move with its reason. Filter it to see only what the stabilizer did, or only what you did.' },
+  { target: '#btnHelp', group: 'time', title: 'Come back any time', text: 'Press ? for this guide, the keyboard map and a glossary. Now start the evening drill and press S.' },
 ];
 
-const GROUPS = { map: 'Map and lines', metrics: 'Meters', controls: 'Controls', time: 'Time and weather' };
+const GROUPS = { controls: 'Drills and controls', metrics: 'Meters', map: 'Map and lines', time: 'Time' };
 
 const KEYS = [
   ['Space', 'Pause or run'],
@@ -181,7 +181,11 @@ export function createGuide({ onBusy }) {
     const W = window.innerWidth;
     const H = window.innerHeight;
     const pad = 5;
-    const box = { l: Math.max(0, r.left - pad), t: Math.max(0, r.top - pad), r: Math.min(W, r.right + pad), b: Math.min(H, r.bottom + pad) };
+    // Clamp to the viewport. While the page is still scrolling to a target, it can be off screen:
+    // the box collapses to an empty band instead of going negative.
+    const t = Math.min(H, Math.max(0, r.top - pad));
+    const box = { l: Math.max(0, r.left - pad), t, r: Math.min(W, r.right + pad), b: Math.max(t, Math.min(H, r.bottom + pad)) };
+    const visible = box.b - box.t > 8 && box.r - box.l > 8;
     const cw = card.offsetWidth;
     const ch = card.offsetHeight;
     const k = [box.l, box.t, box.r, box.b, W, H, cw, ch].map(Math.round).join();
@@ -218,6 +222,10 @@ export function createGuide({ onBusy }) {
     const sag = Math.min(16, len * 0.16);
     const bx = (sx + ex) / 2;
     const by = (sy + ey) / 2 + sag;
+    if (!visible) {
+      svg.innerHTML = '';
+      return;
+    }
     const ring = `<rect x="${box.l + 1}" y="${box.t + 1}" width="${box.r - box.l - 2}" height="${box.b - box.t - 2}" fill="none" stroke="#ff6a13" stroke-width="2"/>`;
     const cable = W > 640 && len > 24 ? `<path d="${spanPath(sx, sy, ex, ey, sag)}" fill="none" stroke="#cbd5e1" stroke-width="1.6"/><circle cx="${bx}" cy="${by}" r="15" fill="#ff6a13"/><path d="M${bx - 15} ${by}h30" stroke="#b8470a" stroke-width="1.4"/><text x="${bx}" y="${by + 5}" text-anchor="middle" font-family="Red Hat Mono, monospace" font-size="14" font-weight="600" fill="#160800">${at + 1}</text>` : '';
     svg.innerHTML = ring + cable;

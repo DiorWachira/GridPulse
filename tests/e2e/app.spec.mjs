@@ -59,7 +59,7 @@ test('an unattended evening peak blacks the city out, and the stabilizer rebuild
   await page.goto('/');
   await ready(page);
   await page.getByRole('button', { name: /Evening EV/ }).click();
-  await expect(page.locator('#banner')).toContainText('Relay opens in', { timeout: 15_000 });
+  await expect(page.locator('#situation')).toContainText('trips in', { timeout: 15_000 });
   await expect.poll(async () => (await metrics(page)).trips, { timeout: 45_000 }).toBeGreaterThan(5);
   await expect.poll(async () => (await metrics(page)).blackoutMw, { timeout: 20_000 }).toBeGreaterThan(300);
   for (let i = 0; i < 6; i++) {
@@ -93,7 +93,7 @@ test('operator controls: breaker, shed, battery and tie-switch', async ({ app: {
   const breaker = page.locator('#ctlBreaker');
   await breaker.click();
   await expect(breaker).toHaveAttribute('aria-checked', 'false');
-  await expect(page.locator('#banner')).toContainText('dark');
+  await expect(page.locator('#situation')).toContainText('dark');
   await breaker.click();
   await expect(breaker).toHaveAttribute('aria-checked', 'true');
   await page.locator('#shed50').click();
@@ -180,7 +180,7 @@ test.describe('first visit', () => {
     await expect(page.locator('#guideNext')).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    await expect(page.locator('.guide-card')).toContainText('Frequency is the pulse');
+    await expect(page.locator('.guide-card')).toContainText('Ask for help');
     await page.keyboard.press('ArrowLeft');
     await expect(page.locator('.guide-card')).toContainText('2 / 12');
     for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight');
@@ -253,4 +253,29 @@ test('no WCAG 2.2 AA violations in calm, crisis and help states', async ({ app: 
   expect(await audit()).toEqual([]);
   await page.keyboard.press('?');
   expect(await audit()).toEqual([]);
+});
+
+test('situation line, drill cards, inspector heading and log filter guide the user', async ({ app: { page } }) => {
+  await page.goto('/');
+  await ready(page);
+  await expect(page.locator('#situation')).toHaveClass(/s-ok/);
+  await expect(page.locator('#situation')).toContainText('Start a crisis drill');
+  await page.locator('#assetSelect').selectOption({ label: 'Kenyatta National Hospital' });
+  await expect(page.locator('#inspectorBody h3')).toHaveText('Kenyatta National Hospital');
+  await expect(page.locator('#inspectorBody')).toContainText('the stabilizer never sheds this load');
+
+  const drill = page.getByRole('button', { name: /Evening EV/ });
+  await drill.click();
+  await expect(drill).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#situation')).toHaveClass(/s-crit/, { timeout: 20_000 });
+  await expect(page.locator('#command')).toBeInViewport();
+  await page.locator('#logPanel').scrollIntoViewIfNeeded();
+  await expect(page.locator('#command')).toBeInViewport();
+
+  await page.keyboard.press('s');
+  await page.getByRole('button', { name: 'Relays' }).click();
+  await expect(page.locator('#log li[data-cat="stab"]').first()).toBeHidden();
+  await page.getByRole('button', { name: 'Stabilizer' }).click();
+  await expect(page.locator('#log li[data-cat="stab"]').first()).toBeVisible();
+  await expect(page.locator('#log li[data-cat="you"]').first()).toBeHidden();
 });
