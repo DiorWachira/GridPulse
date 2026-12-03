@@ -45,7 +45,7 @@ const reed = createReedMeter();
 const tiles = createTiles();
 const log = createLog();
 const chart = createStripChart({ canvas: $('chart'), tip: $('chartTip') });
-const spans = createSpans((f) => select({ feeder: f.id }));
+const spans = createSpans((f) => select({ feeder: f.id }, { reveal: true }));
 const guide = createGuide({ onBusy: (busy) => document.body.classList.toggle('touring', busy) });
 drawCrossarm($('crossarm'));
 
@@ -215,10 +215,15 @@ const act = {
 
 const inspector = createInspector({ act });
 
-function select(ref) {
+function select(ref, { reveal = false } = {}) {
   if (!ref) return;
   inspector.select(ref, sim.state);
   map?.select(ref);
+  // On a narrow screen the inspector sits below the map: bring it into view after a pick.
+  if (reveal) {
+    const r = $('inspector').getBoundingClientRect();
+    if (r.top > window.innerHeight - 120 || r.bottom < 0) $('inspector').scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }
 }
 
 function stabilize({ auto = false } = {}) {
@@ -291,41 +296,46 @@ function paintWeather() {
 
 function paintDrills() {
   for (const b of $('drillList').children) b.setAttribute('aria-pressed', String(b.dataset.id === sim.scenario));
-  const brief = $('drillBrief');
-  brief.hidden = !sim.scenario;
-  brief.textContent = sim.scenario ? `${SCENARIOS[sim.scenario].brief} Press the drill again to end it.` : '';
 }
 
-function paintBanner() {
+const people = (n) => `${Math.round(n).toLocaleString()} customer${Math.round(n) === 1 ? '' : 's'}`;
+
+/** One sentence that always says what is wrong and what to do next. */
+function situation() {
   const { state } = sim;
-  const el = $('banner');
   const m = state.metrics;
-  let title = '';
-  let sub = '';
-  let warn = false;
-  const hot = state.feeders.filter((f) => f.overloadS > 0).sort((a, b) => b.overloadS - a.overloadS);
-  const hotNode = state.nodes.filter((n) => n.overloadS > 0).sort((a, b) => b.overloadS - a.overloadS);
-  if (m.servedMw < 1) {
-    title = 'City dark';
-    sub = 'Press S to rebuild the grid from its healthy equipment.';
-  } else if (hot.length || hotNode.length) {
-    const x = hot[0] || hotNode[0];
-    const pct = hot[0] ? x.thermalLoadPct : x.thermalPct;
-    title = `${hot[0] ? x.id : x.name} at ${pct.toFixed(0)}%`;
-    sub = `Relay opens in ${Math.max(0, solver.RELAY_SECONDS - x.overloadS).toFixed(1)} s.${hot.length + hotNode.length > 1 ? ` ${hot.length + hotNode.length - 1} more timing.` : ''}`;
-  } else if (m.blackoutMw > 1) {
-    title = `${m.blackoutMw.toFixed(0)} MW dark`;
-    sub = `${Math.round(m.customersOut).toLocaleString()} customers without power.`;
-  } else if (m.shedMw > 1) {
-    warn = true;
-    title = `Shedding ${m.shedMw.toFixed(0)} MW`;
-    sub = `${Math.round(m.customersOut).toLocaleString()} customers affected. Tier 1 is whole.`;
-    if (state.nodes.some((n) => n.priorityTier === 1 && solver.LOAD_TYPES.has(n.type) && n.servedMw < n.demandMw - 0.05)) sub = 'Includes a Tier-1 load.';
+  const f0 = state.f0;
+  const hz = state.freqHz;
+  const worst = solver.worstLoading(state);
+  const nameOf = (ref) => (ref?.feeder ? ref.feeder : ref?.node ? solver.nodeById(state, ref.node).name : '');
+  const timing = [...state.feeders.filter((f) => f.overloadS > 0).map((f) => ({ name: f.id, pct: f.thermalLoadPct, s: f.overloadS })), ...state.nodes.filter((n) => n.overloadS > 0).map((n) => ({ name: n.name, pct: n.thermalPct, s: n.overloadS }))].sort((a, b) => b.s - a.s);
+  if (m.servedMw < 1) return ['crit', 'The city is dark.', 'Press Stabilize grid to rebuild it from the equipment that is still healthy.'];
+  if (timing.length) {
+    const t = timing[0];
+    const more = timing.length > 1 ? ` ${timing.length - 1} more line${timing.length > 2 ? 's are' : ' is'} timing too.` : '';
+    return ['crit', `${t.name} is at ${t.pct.toFixed(0)}% and trips in ${Math.max(0, solver.RELAY_SECONDS - t.s).toFixed(1)} s.`, `Press Stabilize grid, or shed load it feeds.${more}`];
   }
-  el.hidden = !title;
-  if (!title) return;
-  el.className = `banner ${warn ? 'warn' : ''}`;
-  el.replaceChildren(title, h('span', {}, sub));
+  if (hz > 0 && hz < f0 * 0.99) return ['crit', `Frequency has fallen to ${hz.toFixed(2)} Hz.`, 'Supply is short. Discharge a battery or shed load, or press Stabilize grid.'];
+  if (m.blackoutMw > 1) return ['crit', `${m.blackoutMw.toFixed(0)} MW is dark.`, `${people(m.customersOut)} without full power. Stabilize grid restores what is healthy.`];
+  if (worst.pct >= 100) return ['warn', `${nameOf(worst.ref)} is at ${worst.pct.toFixed(0)}% of its rating.`, 'It trips if it passes 105%. Press Stabilize grid to relieve it.'];
+  if (m.shedMw > 1) {
+    const tier1 = state.nodes.some((n) => n.priorityTier === 1 && solver.LOAD_TYPES.has(n.type) && n.servedMw < n.demandMw - 0.05);
+    return ['warn', `Shedding ${m.shedMw.toFixed(0)} MW to keep lines inside their limits.`, `${people(m.customersOut)} on reduced supply. ${tier1 ? 'A Tier-1 load is affected.' : 'Hospitals and water are whole.'}${sim.autopilot ? ' Auto-pilot restores it when limits allow.' : ''}`];
+  }
+  if (worst.pct >= 90) return ['warn', `${nameOf(worst.ref)} is at ${worst.pct.toFixed(0)}% of its rating.`, 'Close to its limit. Watch it, or press Stabilize grid.'];
+  const hint = sim.scenario ? (sim.autopilot ? 'Auto-pilot is holding the drill.' : 'The drill is building. Keep watching the hottest lines.') : 'Start a crisis drill to test it.';
+  return ['ok', `Grid steady at ${hz.toFixed(2)} Hz.`, `Hottest line ${nameOf(worst.ref)} at ${Math.round(worst.pct)}%. ${hint}`];
+}
+
+let lastSituation = '';
+function paintSituation() {
+  const [level, title, text] = situation();
+  const key = level + title + text;
+  if (key === lastSituation) return;
+  lastSituation = key;
+  $('situation').className = `situation s-${level}`;
+  $('sitTitle').textContent = title;
+  $('sitText').textContent = text;
 }
 
 function paint() {
@@ -335,7 +345,7 @@ function paint() {
   spans.update(state);
   inspector.update(state);
   scene.update(state, worst);
-  paintBanner();
+  paintSituation();
   $('clock').textContent = clockText(sim.minutes);
   if (document.activeElement !== $('scrubber') || !scrubbing) $('scrubber').value = Math.round(sim.minutes) % 1440;
   $('scrubber').setAttribute('aria-valuetext', clockText(sim.minutes));
@@ -401,7 +411,7 @@ for (const net of Object.values(NETWORKS)) {
   $('presets').append(h('button', { type: 'button', 'data-id': net.id, 'aria-pressed': 'false', onclick: () => net.id !== sim.net.id && loadNetwork(net.id) }, net.name));
 }
 for (const sc of Object.values(SCENARIOS)) {
-  $('drillList').append(h('button', { type: 'button', class: 'drill', 'data-id': sc.id, 'aria-pressed': 'false', onclick: () => startDrill(sc.id) }, h('time', {}, sc.time), sc.title));
+  $('drillList').append(h('button', { type: 'button', class: 'drill', 'data-id': sc.id, 'aria-pressed': 'false', onclick: () => startDrill(sc.id) }, h('time', {}, sc.time), h('strong', {}, sc.title), h('span', { class: 'brief' }, sc.brief), h('span', { class: 'state', 'aria-hidden': 'true' })));
 }
 for (const b of $('speeds').children) {
   b.addEventListener('click', () => {
@@ -433,6 +443,12 @@ $('btnShare').addEventListener('click', () => {
   copy(location.href, 'Link copied: city, time and drill');
 });
 $('btnCopyLog').addEventListener('click', () => copy(log.text(), 'Log copied'));
+for (const b of $('logFilter').children) {
+  b.addEventListener('click', () => {
+    $('log').dataset.filter = b.dataset.filter;
+    for (const x of $('logFilter').children) x.setAttribute('aria-pressed', String(x === b));
+  });
+}
 
 $('scrubber').addEventListener('pointerdown', () => (scrubbing = true));
 $('scrubber').addEventListener('pointerup', () => (scrubbing = false));
@@ -497,7 +513,7 @@ function boot() {
     tick(now);
   });
   if (drill && Object.hasOwn(SCENARIOS, drill)) startDrill(drill);
-  createGridMap({ container: $('map'), tip: $('tip'), reducedMotion, onSelect: (o) => select('from' in o ? { feeder: o.id } : { node: o.id }) }).then((m) => {
+  createGridMap({ container: $('map'), tip: $('tip'), reducedMotion, onSelect: (o) => select('from' in o ? { feeder: o.id } : { node: o.id }, { reveal: true }) }).then((m) => {
     map = m;
     map.setNetwork(sim.net, sim.state);
     map.select(inspector.ref);
