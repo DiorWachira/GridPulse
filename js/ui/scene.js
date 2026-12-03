@@ -87,7 +87,8 @@ export function createScene(svg) {
   function build(net) {
     const W = window.innerWidth;
     const H = Math.max(window.innerHeight, 560);
-    const horizon = window.innerHeight > 860 ? 90 : 74;
+    // The horizon sits just under the header text, above the command bar.
+    const horizon = window.innerWidth <= 640 ? 64 : 100;
     const rand = rng(seedOf(net.id));
     groups = new Map();
     conductors = [];
@@ -137,6 +138,8 @@ export function createScene(svg) {
       [0.3, horizon + 1, 26], [0.345, horizon + 3, 34], [0.405, horizon + 6, 46], [0.49, horizon + 12, 64],
       [0.62, horizon + 26, 96], [0.83, horizon + 62, 138], [1.17, horizon + 150, 240],
     ];
+    // On a phone the big near towers would run behind the header text: keep the distant ones.
+    if (W <= 640) spots.splice(4);
     const towers = spots.map(([fx, base, h], i) => tower(W * fx, base, h, { stroke: TOWER_STROKES[i], width: 0.5 + i * 0.16, panels: 3 + i }));
     for (let i = 0; i < towers.length - 1; i++) {
       towers[i].points.forEach(([x1, y1], k) => {

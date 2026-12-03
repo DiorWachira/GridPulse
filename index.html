@@ -20,108 +20,156 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
-  <a class="skip" href="#inspector">Skip to dispatch controls</a>
+  <a class="skip" href="#workspace">Skip to the grid map</a>
   <svg id="scene" class="scene" aria-hidden="true" focusable="false"></svg>
 
-  <div class="app">
-    <header class="top">
-      <div class="brand">
-        <h1>GridPulse</h1>
-        <p>Grid dispatch simulator</p>
-      </div>
-      <div class="seg" role="group" aria-label="Grid preset" id="presets"></div>
+  <header class="top">
+    <div class="brand">
+      <h1>GridPulse</h1>
+      <p>Keep a city’s lights on. Start a drill, watch the grid strain, then act.</p>
+    </div>
+    <div class="top-tools">
+      <div class="seg" role="group" aria-label="City" id="presets"></div>
       <button type="button" class="wx" id="weather" title="Refresh live weather"></button>
-      <div class="top-actions">
-        <button type="button" class="btn quiet" id="btnShare">Copy link</button>
-        <button type="button" class="btn quiet" id="btnReset">Reset grid</button>
-        <button type="button" class="btn quiet" id="btnHelp" aria-haspopup="dialog">Guide <kbd>?</kbd></button>
-      </div>
-    </header>
+      <button type="button" class="btn quiet" id="btnShare">Copy link</button>
+      <button type="button" class="btn quiet" id="btnReset">Reset grid</button>
+      <button type="button" class="btn quiet" id="btnHelp" aria-haspopup="dialog">Guide <kbd>?</kbd></button>
+    </div>
+  </header>
 
-    <section class="metrics" id="metrics" aria-label="System state">
+  <!-- Stays at the top while you scroll: the clock, the situation, and the two actions that matter most. -->
+  <div class="command" id="command" role="region" aria-label="Dispatch controls">
+    <div class="cmd-time">
+      <output class="num clock" id="clock" aria-label="Time of day"></output>
+      <button type="button" class="btn" id="btnPlay">Pause</button>
+    </div>
+    <div class="situation" id="situation" role="status" aria-live="polite">
+      <i class="sit-mark" aria-hidden="true"></i>
+      <p><b id="sitTitle"></b> <span id="sitText"></span></p>
+    </div>
+    <div class="cmd-act" id="stabilizer">
+      <label class="switch" title="Let the stabilizer act on its own whenever a limit is close"><input type="checkbox" role="switch" id="autopilot" /><span class="track" aria-hidden="true"></span><span>Auto<span class="long">-pilot</span> <kbd>A</kbd></span></label>
+      <button type="button" class="btn primary" id="btnStabilize">Stabilize<span class="long"> grid</span> <kbd>S</kbd></button>
+    </div>
+  </div>
+
+  <main class="page">
+    <section class="panel drills" id="drills" aria-labelledby="drillsTitle">
+      <div class="section-head">
+        <h2 id="drillsTitle">Crisis drills</h2>
+        <p>Each drill sets the clock and breaks something. Nobody is at the desk until you act.</p>
+      </div>
+      <div class="drill-list" id="drillList"></div>
+    </section>
+
+    <section class="metrics" id="metrics" aria-label="How the grid is doing">
       <div class="reed" id="reed">
-        <svg id="reedSvg" viewBox="0 0 320 74" role="img" aria-label="Vibrating-reed frequency meter"></svg>
-        <div class="reed-read">
+        <div class="reed-head"><h2>Frequency</h2><span id="hzNote"></span></div>
+        <div class="reed-body">
+          <svg id="reedSvg" viewBox="0 0 320 74" role="img" aria-label="Vibrating-reed frequency meter"></svg>
           <output id="hz" class="num"></output>
-          <span id="hzNote"></span>
         </div>
       </div>
       <div class="tiles" id="tiles"></div>
     </section>
 
-    <aside class="left" aria-label="Drills and stabilizer">
-      <section class="panel" id="drills">
-        <h2>Crisis drills</h2>
-        <div class="drill-list" id="drillList"></div>
-        <p class="drill-brief" id="drillBrief" hidden></p>
-      </section>
-      <section class="panel" id="stabilizer">
-        <h2>AI Grid Stabilizer</h2>
-        <button type="button" class="btn primary" id="btnStabilize">Stabilize grid <kbd>S</kbd></button>
-        <label class="switch"><input type="checkbox" role="switch" id="autopilot" /><span class="track" aria-hidden="true"></span><span>Auto-pilot <kbd>A</kbd></span></label>
-        <p class="hint" id="stabHint">Batteries first, then tie-switches, then the smallest shed. Hospitals and water are never shed.</p>
-      </section>
-      <section class="panel grow" id="spansPanel">
-        <h2>Most loaded spans</h2>
-        <ul class="spans" id="spans"></ul>
-      </section>
-    </aside>
+    <section class="workspace" id="workspace" aria-label="Map and inspector">
+      <div class="panel map-panel">
+        <div class="section-head row">
+          <div>
+            <h2>Grid map</h2>
+            <p>Click any line or substation to inspect and control it.</p>
+          </div>
+          <ul class="legend" id="legend" aria-label="Line colours">
+            <li><i class="k ok"></i>Below 75%</li>
+            <li><i class="k warn"></i>75–99%</li>
+            <li><i class="k crit"></i>100% and over</li>
+            <li><i class="k out"></i>Out of service</li>
+            <li><i class="k cyan"></i>Solar and battery</li>
+          </ul>
+        </div>
+        <div class="stage" id="stage">
+          <div id="map" class="map" role="region" aria-label="Grid map"></div>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+        <svg class="crossarm" id="crossarm" aria-hidden="true" focusable="false"></svg>
+      </div>
 
-    <main class="stage" id="stage">
-      <div id="map" class="map" role="region" aria-label="Grid map"></div>
-      <div class="tip" id="tip" hidden></div>
-      <svg class="crossarm" id="crossarm" aria-hidden="true" focusable="false"></svg>
-      <ul class="legend" id="legend" aria-label="Map legend">
-        <li><i class="k ok"></i>Below 75%</li>
-        <li><i class="k warn"></i>75–99%</li>
-        <li><i class="k crit"></i>100% and over</li>
-        <li><i class="k out"></i>Out of service</li>
-        <li><i class="k cyan"></i>Solar and battery</li>
-      </ul>
-      <div class="banner" id="banner" hidden></div>
-    </main>
-
-    <aside class="right" aria-label="Inspector and log">
-      <section class="panel" id="inspector" tabindex="-1" aria-label="Asset inspector">
-        <div class="pick">
-          <label for="assetSelect">Asset</label>
-          <select id="assetSelect"></select>
+      <aside class="panel inspector" id="inspector" tabindex="-1" aria-labelledby="inspectorTitle">
+        <div class="section-head">
+          <h2 id="inspectorTitle">Inspector</h2>
+          <div class="pick">
+            <label for="assetSelect">Asset</label>
+            <select id="assetSelect"></select>
+          </div>
         </div>
         <div id="inspectorBody"></div>
-      </section>
-      <section class="panel grow" id="logPanel">
-        <div class="panel-head"><h2>Dispatch decision log</h2><button type="button" class="btn quiet small" id="btnCopyLog">Copy</button></div>
-        <ol class="log" id="log" tabindex="0" aria-label="Decision log, newest first"></ol>
-      </section>
-    </aside>
+      </aside>
+    </section>
 
-    <section class="dock panel" id="dock" aria-label="Time and telemetry">
-      <div class="transport">
-        <button type="button" class="btn" id="btnPlay">Pause</button>
-        <div class="seg" role="group" aria-label="Day clock speed" id="speeds">
-          <button type="button" data-speed="1" aria-pressed="true">1×</button>
-          <button type="button" data-speed="5" aria-pressed="false">5×</button>
-          <button type="button" data-speed="15" aria-pressed="false">15×</button>
+    <section class="panel dock" id="dock" aria-labelledby="dockTitle">
+      <div class="section-head row">
+        <div>
+          <h2 id="dockTitle">Supply and demand</h2>
+          <p>The last 18 hours as they happened, and the next 6 as forecast. Drag the time of day to change sun and demand.</p>
         </div>
-        <output class="num clock" id="clock"></output>
-        <div class="scrub">
-          <label class="sr" for="scrubber">Time of day</label>
+        <div class="dock-tools">
+          <div class="seg" role="group" aria-label="Day clock speed" id="speeds">
+            <button type="button" data-speed="1" aria-pressed="true">1 min/s</button>
+            <button type="button" data-speed="5" aria-pressed="false">5 min/s</button>
+            <button type="button" data-speed="15" aria-pressed="false">15 min/s</button>
+          </div>
+          <button type="button" class="btn quiet small" id="btnTable" aria-haspopup="dialog">View as table</button>
+        </div>
+      </div>
+      <div class="scrub">
+        <label for="scrubber">Jump to time of day</label>
+        <div>
           <input type="range" id="scrubber" min="0" max="1439" step="1" />
-          <div class="ticks" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+          <div class="ticks" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
         </div>
-        <button type="button" class="btn quiet small" id="btnTable" aria-haspopup="dialog">Table</button>
       </div>
       <ul class="chart-key" aria-label="Chart series">
         <li><i class="ln load"></i>Load</li>
         <li><i class="ln bulk"></i>Bulk supply</li>
         <li><i class="ln ren"></i>Solar</li>
         <li><i class="bar bess"></i>Battery net</li>
+        <li><i class="ln hz"></i>Frequency (own scale)</li>
       </ul>
       <div class="chart-wrap"><canvas id="chart" tabindex="0" role="img" aria-label="Generation, demand and frequency. Use left and right arrow keys to read values."></canvas><div class="chart-tip" id="chartTip" hidden></div></div>
     </section>
-  </div>
 
-  <p class="foot">Real places, invented network. Not a utility’s system; not for operations.</p>
+    <section class="lower">
+      <section class="panel" id="spansPanel" aria-labelledby="spansTitle">
+        <div class="section-head">
+          <h2 id="spansTitle">Hottest lines</h2>
+          <p>Lines droop as they heat. A crimson line trips 3 seconds after it passes 105%. Click one to inspect it.</p>
+        </div>
+        <ul class="spans" id="spans"></ul>
+      </section>
+      <section class="panel" id="logPanel" aria-labelledby="logTitle">
+        <div class="section-head row">
+          <div>
+            <h2 id="logTitle">Dispatch decision log</h2>
+            <p>Every switch, relay and stabilizer move, newest first, with the reason.</p>
+          </div>
+          <div class="dock-tools">
+            <div class="seg" role="group" aria-label="Show in log" id="logFilter">
+              <button type="button" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" data-filter="stab" aria-pressed="false">Stabilizer</button>
+              <button type="button" data-filter="relay" aria-pressed="false">Relays</button>
+              <button type="button" data-filter="you" aria-pressed="false">You</button>
+            </div>
+            <button type="button" class="btn quiet small" id="btnCopyLog">Copy</button>
+          </div>
+        </div>
+        <ol class="log" id="log" tabindex="0" aria-label="Decision log, newest first" data-filter="all"></ol>
+      </section>
+    </section>
+  </main>
+
+  <footer class="foot"><p>Real places, invented network. Not a utility’s system and not for operations. Basemap © OpenFreeMap, OpenMapTiles, OpenStreetMap contributors. Weather by Open-Meteo.</p></footer>
+
   <div class="sr" id="live" aria-live="assertive"></div>
   <div class="toasts" id="toasts" role="status"></div>
 
