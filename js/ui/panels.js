@@ -173,7 +173,6 @@ export function createSpans(onSelect) {
         r.span.setAttribute('stroke', COLOR[b]);
         r.span.setAttribute('stroke-dasharray', out ? '4 4' : 'none');
         r.span.setAttribute('d', spanPath(5, 13, 105, 13, 1.5 + 8 * Math.min(1.35, f.thermalLoadPct / 100) ** 1.5));
-        r.btn.setAttribute('aria-label', `${f.id}, ${r.pct.textContent}. Inspect`);
       });
     },
   };

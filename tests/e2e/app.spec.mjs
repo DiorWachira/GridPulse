@@ -1,4 +1,5 @@
 import { test as base, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 const weather = {
   current: { time: '2026-12-03T17:00', temperature_2m: 24, cloud_cover: 30, shortwave_radiation: 250 },
@@ -15,7 +16,7 @@ const test = base.extend({
   // a heavy test can stall for a minute in the shared GPU process; that says nothing about the app.
   page: async ({ playwright, launchOptions, viewport }, use) => {
     const browser = await playwright.chromium.launch(launchOptions);
-    const page = await browser.newPage({ viewport });
+    const page = await (await browser.newContext({ viewport })).newPage();
     await use(page);
     await browser.close();
   },
@@ -23,7 +24,9 @@ const test = base.extend({
     const problems = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('console', (m) => {
-      if (m.type() === 'error' && !/Failed to load resource|net::ERR|integrity/i.test(m.text())) problems.push(m.text());
+      // axe re-fetches stylesheets with fetch(), which the page's CSP rightly blocks; the app never does.
+      const axeCss = /^Connecting to 'https:\/\/[^']+(\.css|\/css2\?[^']*)' violates .*connect-src/.test(m.text());
+      if (m.type() === 'error' && !axeCss && !/Failed to load resource|net::ERR|integrity/i.test(m.text())) problems.push(m.text());
     });
     await page.route('**/api.open-meteo.com/**', (r) => (options.weather === 'ok' ? r.fulfill({ json: weather }) : r.abort()));
     await page.route('**/tiles.openfreemap.org/**', (r) => r.abort());
@@ -238,4 +241,16 @@ test('unknown address shows the themed 404', async ({ page }) => {
   const res = await page.goto('/nope');
   expect(res.status()).toBe(404);
   await expect(page.getByRole('heading')).toHaveText('No supply at this address');
+});
+
+test('no WCAG 2.2 AA violations in calm, crisis and help states', async ({ app: { page } }) => {
+  const audit = async () => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+  await page.goto('/');
+  await ready(page);
+  expect(await audit()).toEqual([]);
+  await page.keyboard.press('1');
+  await simSeconds(page, 5);
+  expect(await audit()).toEqual([]);
+  await page.keyboard.press('?');
+  expect(await audit()).toEqual([]);
 });
