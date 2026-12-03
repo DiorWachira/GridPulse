@@ -22,6 +22,7 @@ export function h(tag, props = {}, ...kids) {
 }
 
 const svgEl = (cls, viewBox, markup, extra = {}) => {
+  // Markup here is built only from numbers and constants in this file, never from data or input.
   const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   if (cls) el.setAttribute('class', cls);
   el.setAttribute('viewBox', viewBox);
@@ -100,13 +101,13 @@ export function createReedMeter() {
 
 const fixed = (v, d = 0) => v.toFixed(d);
 const TILES = [
-  { key: 'load', label: 'Load served', unit: 'MW', value: (m) => fixed(m.servedMw), stress: (m) => m.servedMw / Math.max(1, m.servedMw + m.reserveMw) },
-  { key: 'reserve', label: 'Reserve margin', unit: '%', value: (m) => fixed(m.reservePct), stress: (m) => Math.max(0, 1 - m.reservePct / 60), level: (m) => (m.reservePct < 3 ? 'crit' : m.reservePct < 10 ? 'warn' : '') },
-  { key: 'unserved', label: 'Shed and dark', unit: 'MW', value: (m) => fixed(m.shedMw + m.blackoutMw), stress: (m) => Math.min(1.2, ((m.shedMw + m.blackoutMw) / Math.max(1, m.demandMw)) * 2.5), level: (m) => (m.blackoutMw > 1 ? 'crit' : m.shedMw > 0.5 ? 'warn' : '') },
-  { key: 'saidi', label: 'SAIDI', unit: 'min', value: (m) => fixed(m.saidiMin, 2), stress: (m) => Math.min(1.2, m.saidiMin / 30) },
-  { key: 'saifi', label: 'SAIFI', unit: 'per customer', value: (m) => fixed(m.saifi, 2), stress: (m) => Math.min(1.2, m.saifi) },
-  { key: 'tier1', label: 'Tier-1 uptime', unit: '%', value: (m) => fixed(m.tier1UptimePct, m.tier1UptimePct >= 99.95 ? 0 : 1), stress: (m) => Math.min(1.2, (100 - m.tier1UptimePct) / 30), level: (m) => (m.tier1UptimePct < 99.95 ? 'crit' : '') },
-  { key: 'carbon', label: 'Carbon intensity', unit: 'g/kWh', value: (m) => fixed(m.carbonG), stress: (m) => Math.min(1.1, m.carbonG / 350) },
+  { key: 'load', label: 'Load served', about: 'Power reaching customers', unit: 'MW', value: (m) => fixed(m.servedMw), stress: (m) => m.servedMw / Math.max(1, m.servedMw + m.reserveMw) },
+  { key: 'reserve', label: 'Reserve margin', about: 'Spare supply on top of load', unit: '%', value: (m) => fixed(m.reservePct), stress: (m) => Math.max(0, 1 - m.reservePct / 60), level: (m) => (m.reservePct < 3 ? 'crit' : m.reservePct < 10 ? 'warn' : '') },
+  { key: 'unserved', label: 'Shed and dark', about: 'Demand not being served', unit: 'MW', value: (m) => fixed(m.shedMw + m.blackoutMw), stress: (m) => Math.min(1.2, ((m.shedMw + m.blackoutMw) / Math.max(1, m.demandMw)) * 2.5), level: (m) => (m.blackoutMw > 1 ? 'crit' : m.shedMw > 0.5 ? 'warn' : '') },
+  { key: 'saidi', label: 'SAIDI', about: 'Average minutes without power', unit: 'min', value: (m) => fixed(m.saidiMin, 2), stress: (m) => Math.min(1.2, m.saidiMin / 30) },
+  { key: 'saifi', label: 'SAIFI', about: 'Average interruptions per customer', unit: '', value: (m) => fixed(m.saifi, 2), stress: (m) => Math.min(1.2, m.saifi) },
+  { key: 'tier1', label: 'Tier-1 uptime', about: 'Hospitals, water and data centres', unit: '%', value: (m) => fixed(m.tier1UptimePct, m.tier1UptimePct >= 99.95 ? 0 : 1), stress: (m) => Math.min(1.2, (100 - m.tier1UptimePct) / 30), level: (m) => (m.tier1UptimePct < 99.95 ? 'crit' : '') },
+  { key: 'carbon', label: 'Carbon intensity', about: 'Grams of CO₂ per kWh supplied', unit: 'g/kWh', value: (m) => fixed(m.carbonG), stress: (m) => Math.min(1.1, m.carbonG / 350) },
 ];
 
 export function createTiles() {
@@ -116,7 +117,7 @@ export function createTiles() {
       const path = svgEl('', '0 0 120 27', '<path d="M0 3V27M120 3V27" stroke="#3c4b60" stroke-width="2"/><path data-s fill="none" stroke-width="1.6"/>', { preserveAspectRatio: 'none' });
       t.val = document.createTextNode('');
       t.span = path.querySelector('[data-s]');
-      t.el = h('dl', { class: 'tile', 'data-tile': t.key }, h('dt', {}, t.label), h('dd', {}, t.val, h('small', {}, t.unit)), path);
+      t.el = h('dl', { class: 'tile', 'data-tile': t.key }, h('dt', {}, t.label), h('dd', {}, t.val, t.unit ? h('small', {}, t.unit) : null, h('span', { class: 'about' }, t.about)), path);
       return t.el;
     }),
   );
@@ -137,7 +138,7 @@ export function createTiles() {
 
 /* ------------------------------------------------------------------ sag spans */
 
-const ROWS = 14;
+const ROWS = 12;
 
 export function createSpans(onSelect) {
   const root = $('spans');
@@ -229,18 +230,23 @@ export function createInspector({ act }) {
     if (n.customers) facts.append(fact('Customers', () => n.customers.toLocaleString()));
     facts.append(fact('Frequency', (s) => (cur(s).energized ? `${cur(s).freqHz.toFixed(2)} Hz` : 'dark')));
 
-    const tier = isLoad ? ` with Tier ${n.priorityTier} priority` : n.mix ? `, ${n.mix}` : '';
+    const tier = isLoad ? `, Tier ${n.priorityTier} priority` : n.mix ? `, ${n.mix}` : '';
+    const status = h('p', { class: 'state-line' }, h('i'), h('span'));
+    values.push([null, (s) => paintStatus(status, nodeState(cur(s)))]);
+    const breakerHint = isLoad ? 'Open it to disconnect this district.' : BUS.has(n.type) ? 'Open it to take the whole substation out of service.' : 'Open it to disconnect this plant.';
     const out = [
-      h('div', { class: 'asset-title' }, h('p', {}, `${TYPE_NAMES[n.type]}${tier}`), isLoad ? tierString(n.priorityTier) : null),
+      h('div', { class: 'asset-title' }, h('div', {}, h('h3', {}, n.name), h('p', {}, `${TYPE_NAMES[n.type]}${tier}`)), isLoad ? tierString(n.priorityTier) : null),
+      status,
       facts,
-      h('div', { class: 'ctl' }, h('span', {}, 'Circuit breaker'), breakerButton('ctlBreaker', n.breakerClosed, `Circuit breaker of ${n.name}`, () => act.breaker(n.id, !cur(act.state()).breakerClosed))),
+      group(h('div', { class: 'ctl' }, h('span', {}, 'Circuit breaker'), breakerButton('ctlBreaker', n.breakerClosed, `Circuit breaker of ${n.name}`, () => act.breaker(n.id, !cur(act.state()).breakerClosed))), breakerHint),
     ];
     if (isLoad) {
       const eff = effectiveShedPct(n);
       const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Load shed' });
       for (const p of [0, 25, 50, 100]) seg.append(h('button', { type: 'button', id: `shed${p}`, 'aria-pressed': String(Math.round(eff) === p), onclick: () => act.shed(n.id, p) }, `${p}%`));
-      out.push(h('div', { class: 'ctl' }, h('span', {}, 'Load shed'), seg));
-      if (eff > 0 && ![25, 50, 100].includes(Math.round(eff))) out.push(h('p', { class: 'hint' }, n.uflsStage > 0 ? `Under-frequency relay is shedding ${eff}%.` : `Stabilizer is shedding ${Math.round(eff)}%.`));
+      let hint = n.priorityTier === 1 ? 'Tier 1: the stabilizer never sheds this load.' : 'Switch off part of this district to relieve the lines that feed it.';
+      if (eff > 0 && ![25, 50, 100].includes(Math.round(eff))) hint = n.uflsStage > 0 ? `The under-frequency relay is shedding ${eff}%.` : `The stabilizer is shedding ${Math.round(eff)}%.`;
+      out.push(group(h('div', { class: 'ctl' }, h('span', {}, 'Load shed'), seg), hint));
     }
     if (n.type === 'BESS') {
       const val = h('span', { class: 'num' });
@@ -254,8 +260,8 @@ export function createInspector({ act }) {
       const socText = h('span', { class: 'num' });
       values.push([socText, (s) => `${cur(s).batterySocPct.toFixed(0)}% of ${n.batteryMwh} MWh`]);
       out.push(
-        h('div', { class: 'bess' }, h('div', { class: 'soc', 'aria-hidden': 'true' }, soc), h('p', { class: 'hint' }, 'Charged ', socText), h('label', { for: 'ctlBess' }, 'Dispatch', val), range, h('div', { class: 'ends' }, h('span', {}, `Charge ${n.maxCapacityMw}`), h('span', {}, 'Hold'), h('span', {}, `Discharge ${n.maxCapacityMw}`))),
-        h('div', { class: 'ctl' }, h('span', {}, 'Run on battery'), h('button', { type: 'button', class: 'btn', id: 'ctlIsland', onclick: () => act.island(n.id) }, 'Island this sector')),
+        group(h('div', { class: 'bess' }, h('label', { for: 'ctlBess' }, 'Dispatch', val), range, h('div', { class: 'ends' }, h('span', {}, `Charge ${n.maxCapacityMw} MW`), h('span', {}, 'Hold'), h('span', {}, `Discharge ${n.maxCapacityMw} MW`)), h('div', { class: 'soc', 'aria-hidden': 'true' }, soc), h('p', { class: 'hint' }, 'Charged ', socText)), 'Discharge to support the grid at the peak; charge to soak up midday solar.'),
+        group(h('div', { class: 'ctl' }, h('span', {}, 'Run nearby area on battery'), h('button', { type: 'button', class: 'btn', id: 'ctlIsland', onclick: () => act.island(n.id) }, 'Island this sector')), 'Cuts the area around this battery free along the lines that carry the least power, and runs it alone.'),
       );
     }
     const list = h('ul', { class: 'lines-list' });
@@ -266,7 +272,7 @@ export function createInspector({ act }) {
       const shut = f.switchClosed && !f.tripped;
       list.append(h('li', {}, h('span', {}, f.id), v, h('button', { type: 'button', class: 'btn', id: `sw-${f.id}`, 'aria-label': `${shut ? 'Open' : 'Close'} feeder ${f.id}`, onclick: () => act.feeder(f.id, !shut) }, shut ? 'Open' : 'Close')));
     });
-    out.push(list);
+    out.push(group(h('div', {}, h('span', { class: 'ctl-title' }, 'Lines connected here'), list), 'Opening a line moves its power onto parallel paths.'));
     return out;
   }
 
@@ -279,12 +285,13 @@ export function createInspector({ act }) {
     const a = state.nodes[f.a].name;
     const b = state.nodes[f.b].name;
     const shut = f.switchClosed && !f.tripped;
+    const status = h('p', { class: 'state-line' }, h('i'), h('span'));
+    values.push([null, (s) => paintStatus(status, feederState(cur(s)))]);
     return [
-      h('div', { class: 'asset-title' }, h('p', {}, `${f.voltageKv} kV ${f.isTieLine ? 'tie-line' : 'feeder'} between ${a} and ${b}`)),
+      h('div', { class: 'asset-title' }, h('div', {}, h('h3', {}, f.id), h('p', {}, `${f.voltageKv} kV ${f.isTieLine ? 'tie-line' : 'feeder'} between ${a} and ${b}`))),
+      status,
       h('dl', { class: 'facts' }, fact('Flow', (s) => `${Math.abs(cur(s).flowMw).toFixed(1)} MW`), fact('Rating', () => `${f.thermalLimitMw} MW`), fact('Loading', (s) => `${cur(s).thermalLoadPct.toFixed(0)}%`), fact('Conductor', (s) => `${cur(s).tempC.toFixed(0)} °C`), fact('Reactance', () => `${f.impedance} pu`), fact('Relay', (s) => (cur(s).overloadS > 0 ? `${Math.max(0, 3 - cur(s).overloadS).toFixed(1)} s` : 'quiet'))),
-      h('div', { class: 'ctl' }, h('span', {}, f.isTieLine ? 'Tie-switch' : 'Line switch'), breakerButton('ctlBreaker', shut, `Switch of feeder ${f.id}`, () => act.feeder(f.id, !(cur(act.state()).switchClosed && !cur(act.state()).tripped)))),
-      f.faulted ? h('p', { class: 'msg' }, 'Faulted and locked out. It cannot be reclosed.') : null,
-      f.tripped && !f.faulted ? h('p', { class: 'msg' }, 'Tripped on overload. Closing the switch recloses it.') : null,
+      group(h('div', { class: 'ctl' }, h('span', {}, f.isTieLine ? 'Tie-switch' : 'Line switch'), breakerButton('ctlBreaker', shut, `Switch of feeder ${f.id}`, () => act.feeder(f.id, !(cur(act.state()).switchClosed && !cur(act.state()).tripped)))), f.isTieLine ? 'Normally open. Closing it adds a parallel path between two areas.' : 'Opening it moves its power onto parallel paths.'),
     ].filter(Boolean);
   }
 
@@ -334,6 +341,38 @@ export function createInspector({ act }) {
   };
 }
 
+const BUS = new Set(['BULK_SUB', 'SUBSTATION']);
+
+/** A control with one line underneath saying what it does. */
+const group = (content, hint) => h('div', { class: 'ctl-group' }, content, hint ? h('p', { class: 'hint' }, hint) : null);
+
+function paintStatus(el, [level, text]) {
+  const cls = `state-line ${level}`;
+  if (el.className !== cls) el.className = cls;
+  setText(el.lastElementChild, text);
+}
+
+function nodeState(n) {
+  if (n.faulted) return ['crit', 'Faulted and locked out'];
+  if (n.tripped) return ['crit', 'Tripped on overload. Close the breaker to try again.'];
+  if (!n.breakerClosed) return ['crit', 'Breaker open'];
+  if (!n.energized) return ['crit', 'No supply reaches it'];
+  if (n.thermalPct >= 100 && !BUS.has(n.type) && LOAD_TYPES.has(n.type)) return ['crit', `Transformer overloaded at ${n.thermalPct.toFixed(0)}%`];
+  if (LOAD_TYPES.has(n.type) && n.servedMw < n.demandMw - 0.05) return ['warn', `On reduced supply: ${Math.round(effectiveShedPct(n))}% shed`];
+  if (n.thermalPct >= 75 && LOAD_TYPES.has(n.type)) return ['warn', `Transformer warm at ${n.thermalPct.toFixed(0)}%`];
+  return ['', 'In service'];
+}
+
+function feederState(f) {
+  if (f.faulted) return ['crit', 'Faulted and locked out'];
+  if (f.tripped) return ['crit', 'Tripped on overload. Close the switch to try again.'];
+  if (!f.switchClosed) return ['', f.isTieLine ? 'Open, as normal for a tie' : 'Switched open'];
+  if (!f.energized) return ['crit', 'Dead: no supply at either end'];
+  if (f.thermalLoadPct >= 100) return ['crit', `Overloaded at ${f.thermalLoadPct.toFixed(0)}%`];
+  if (f.thermalLoadPct >= 75) return ['warn', `Running warm at ${f.thermalLoadPct.toFixed(0)}%`];
+  return ['', `Carrying ${Math.abs(f.flowMw).toFixed(0)} MW comfortably`];
+}
+
 export function nodeStatus(n) {
   if (n.faulted) return 'Faulted';
   if (n.tripped) return 'Tripped';
@@ -344,6 +383,8 @@ export function nodeStatus(n) {
 /* ------------------------------------------------------------------ decision log */
 
 const MAX_LOG = 160;
+/** Which filter a log entry belongs to. Everything else is the stabilizer. */
+const CATEGORY = { TRIP: 'relay', RELAY: 'relay', OPERATOR: 'you', REFUSED: 'you', DRILL: 'you', AUTO: 'you' };
 
 export function createLog() {
   const root = $('log');
@@ -354,7 +395,7 @@ export function createLog() {
     add(time, kind, text, why = '') {
       if (!entries.length) root.replaceChildren();
       entries.unshift({ time, kind, text, why });
-      const li = h('li', {}, h('time', {}, time), h('div', {}, h('span', { class: `kind k-${kind.toLowerCase().replace(/\W+/g, '-')}` }, kind), h('b', {}, text), why ? h('span', { class: 'why' }, why) : null));
+      const li = h('li', { 'data-cat': CATEGORY[kind] || 'stab' }, h('time', {}, time), h('div', {}, h('span', { class: `kind k-${kind.toLowerCase().replace(/\W+/g, '-')}` }, kind), h('b', {}, text), why ? h('span', { class: 'why' }, why) : null));
       root.prepend(li);
       while (entries.length > MAX_LOG) {
         entries.pop();

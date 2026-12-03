@@ -274,7 +274,10 @@ function showTip(tip, container, o, x, y) {
     else if (o.type === 'SOLAR_GEN') line.textContent = `Generating ${o.solarMw.toFixed(1)} MW`;
     else line.textContent = `Serving ${o.servedMw.toFixed(0)} of ${o.demandMw.toFixed(0)} MW`;
   }
-  tip.append(title, line);
+  const cue = document.createElement('span');
+  cue.className = 'cue';
+  cue.textContent = 'Click to inspect';
+  tip.append(title, line, cue);
   tip.hidden = false;
   const w = tip.offsetWidth;
   const h = tip.offsetHeight;
