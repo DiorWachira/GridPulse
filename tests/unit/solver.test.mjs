@@ -151,3 +151,14 @@ test('every crisis on every grid stays finite for two minutes', () => {
     }
   }
 });
+
+test('after a disturbance, frequency settles at nominal and batteries return to their order', () => {
+  const net = NETWORKS.nairobi;
+  const st = S.createGridState(net);
+  const env = envAt(net, fallbackWeather(net), 13);
+  S.rebalance(st, env);
+  S.setShed(st, 'NBO-IND', 100);
+  run(st, env, 60);
+  assert.ok(Math.abs(st.freqHz - 50) < 0.06, `${st.freqHz}`);
+  assert.ok(st.nodes.filter((n) => n.type === 'BESS').every((b) => Math.abs(b.bessMw) < 1));
+});

@@ -206,9 +206,9 @@ export function findIslands(state) {
 
 /* ------------------------------------------------------------ linear solve */
 
-/** Solve A·x = b for symmetric positive-definite A (array of Float64Array rows). Returns null if singular. */
-export function choleskySolve(A, b) {
-  const n = b.length;
+/** Cholesky factor L of a symmetric positive-definite matrix (array of rows), or null if singular. */
+export function cholesky(A) {
+  const n = A.length;
   const L = A.map((r) => Float64Array.from(r));
   for (let j = 0; j < n; j++) {
     let d = L[j][j];
@@ -222,6 +222,12 @@ export function choleskySolve(A, b) {
       L[i][j] = v / dj;
     }
   }
+  return L;
+}
+
+/** Solve L·Lᵀ·x = b by forward and back substitution. */
+export function cholSolve(L, b) {
+  const n = b.length;
   const y = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     let v = b[i];
@@ -235,6 +241,12 @@ export function choleskySolve(A, b) {
     x[i] = v / L[i][i];
   }
   return x;
+}
+
+/** Solve A·x = b for symmetric positive-definite A. Returns null if singular. */
+export function choleskySolve(A, b) {
+  const L = cholesky(A);
+  return L && cholSolve(L, b);
 }
 
 /** Reduced susceptance matrix of an island, with the first member as the reference bus. */
@@ -257,12 +269,18 @@ export function islandMatrix(state, island) {
   return { B, pos, n };
 }
 
-/** DC load flow for one island. `inj` is MW per node index and must sum to zero over the island. */
-export function dcFlow(state, island, inj) {
+/** Factorise an island's matrix once, for many flow solves on the same switching. */
+export function factorIsland(state, island) {
   const { B, pos, n } = islandMatrix(state, island);
+  return { L: n > 0 ? cholesky(B) : null, pos, n };
+}
+
+/** DC load flow for one island. `inj` is MW per node index and must sum to zero over the island. */
+export function dcFlow(state, island, inj, factor = factorIsland(state, island)) {
+  const { L, pos, n } = factor;
   const p = new Float64Array(n);
   for (let k = 1; k < island.members.length; k++) p[k - 1] = inj[island.members[k]];
-  const theta = n > 0 ? choleskySolve(B, p) : new Float64Array(0);
+  const theta = n > 0 ? L && cholSolve(L, p) : new Float64Array(0);
   const flows = new Map();
   for (const k of island.edges) {
     const f = state.feeders[k];
@@ -323,7 +341,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 /** Fill served load, solar and battery output for an island. Returns its totals. */
 function dispatchIsland(state, isl, { steady }) {
   const { nodes, f0 } = state;
-  const t = { load: 0, solar: 0, rooftop: 0, bess: 0, cap: 0, mech: 0, bessLo: 0, bessHi: 0 };
+  const t = { load: 0, solar: 0, rooftop: 0, bess: 0, bessSet: 0, cap: 0, bessLo: 0, bessHi: 0 };
   const dfPu = (isl.freqHz - f0) / f0;
   for (const i of isl.members) {
     const n = nodes[i];
@@ -336,6 +354,7 @@ function dispatchIsland(state, isl, { steady }) {
     if (n.type === 'BESS') {
       const [lo, hi] = connected ? bessLimits(n) : [0, 0];
       let p = clamp(n.bessSetpointMw, lo, hi);
+      t.bessSet += p;
       if (!steady && isl.bulk.length && Math.abs(dfPu) > BESS_DEADBAND) {
         const excess = dfPu - Math.sign(dfPu) * BESS_DEADBAND;
         p = clamp(p - (excess / BESS_DROOP) * n.maxCapacityMw, lo, hi);
@@ -510,7 +529,8 @@ function stepFrequency(state, isl, t, dt) {
   if (isl.bulk.length) {
     isl.freqHz += (dt * (gen - load)) / isl.inertiaMws;
     const dfPu = (isl.freqHz - f0) / f0;
-    const need = t.load - t.solar - t.rooftop - t.bess;
+    // Schedules follow the battery's order, not its droop response, so frequency settles at nominal.
+    const need = t.load - t.solar - t.rooftop - t.bessSet;
     const share = t.cap > 0 ? clamp(need / t.cap, 0, 1) : 0;
     for (const i of isl.bulk) {
       const n = state.nodes[i];

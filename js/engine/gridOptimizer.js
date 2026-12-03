@@ -13,6 +13,7 @@ import {
   busInService,
   cloneState,
   dcFlow,
+  factorIsland,
   nodeById,
   setBess,
   setBreaker,
@@ -163,9 +164,11 @@ function shedIsland(state, isl) {
   const n = vars.length;
   const rows = [];
   const rhs = [];
-  const push = (coef, b) => {
+  const names = [];
+  const push = (coef, b, name) => {
     rows.push(coef);
     rhs.push(b);
+    names.push(name);
   };
   const t = isl.totals;
 
@@ -174,11 +177,12 @@ function shedIsland(state, isl) {
   if (isl.bulk.length) for (const i of isl.bulk) share.set(i, nodes[i].maxCapacityMw / t.cap);
   else for (const i of isl.formers) share.set(i, nodes[i].maxCapacityMw / isl.formers.reduce((s, k) => s + nodes[k].maxCapacityMw, 0));
 
+  const factor = factorIsland(state, isl);
   const sens = vars.map((v) => {
     const inj = new Float64Array(nodes.length);
     inj[v] += 1;
     for (const [i, w] of share) inj[i] -= w;
-    return dcFlow(state, isl, inj);
+    return dcFlow(state, isl, inj, factor);
   });
 
   for (const k of isl.edges) {
@@ -186,8 +190,8 @@ function shedIsland(state, isl) {
     const lim = f.thermalLimitMw * PLAN_LIMIT;
     const S = sens.map((m) => m.get(k) || 0);
     const reach = S.reduce((s, v, j) => s + Math.abs(v) * nodes[vars[j]].servedMw, 0);
-    if (f.flowMw + reach > lim) push(S.map((v) => -v), f.flowMw - lim);
-    if (-f.flowMw + reach > lim) push(S, -f.flowMw - lim);
+    if (f.flowMw + reach > lim) push(S.map((v) => -v), f.flowMw - lim, f.id);
+    if (-f.flowMw + reach > lim) push(S, -f.flowMw - lim, f.id);
   }
   for (const i of isl.members) {
     const node = nodes[i];
@@ -202,15 +206,15 @@ function shedIsland(state, isl) {
         sens.forEach((m, v) => (coef[v] += sg * (m.get(k) || 0)));
       }
       if (j >= 0) coef[j] -= 0.5;
-      push(coef.map((v) => -v), node.throughputMw - lim);
+      push(coef.map((v) => -v), node.throughputMw - lim, `${node.name} transformer`);
     } else if (j >= 0 && node.servedMw > lim) {
       const coef = new Array(n).fill(0);
       coef[j] = 1;
-      push(coef, node.servedMw - lim);
+      push(coef, node.servedMw - lim, `${node.name} transformer`);
     }
   }
   const firm = isl.bulk.length ? t.cap * 0.985 + t.solar + t.rooftop + t.bess : t.bessHi * 0.92 + t.solar + t.rooftop;
-  if (t.load > firm) push(new Array(n).fill(1), t.load - firm);
+  if (t.load > firm) push(new Array(n).fill(1), t.load - firm, 'the supply shortfall');
 
   const limitRows = rows.length;
   const c = vars.map((i) => {
@@ -239,7 +243,17 @@ function shedIsland(state, isl) {
   let shedCost = 0;
   vars.forEach((i, j) => {
     if (sol.x[j] > 0.02) {
-      sheds.push({ i, mw: sol.x[j] });
+      // The tight limit this shed moves most is the reason given in the log.
+      let relieves = '';
+      let most = 0.02;
+      rows.forEach((r, k) => {
+        const lhs = r.reduce((s, v, q) => s + v * sol.x[q], sol.x[n + k]);
+        if (lhs - rhs[k] < 0.05 && r[j] > most) {
+          most = r[j];
+          relieves = names[k];
+        }
+      });
+      sheds.push({ i, mw: sol.x[j], relieves });
       shedCost += sol.x[j] * c[j];
     }
   });
@@ -525,13 +539,15 @@ export function planStabilization(state, env) {
 
   // 5. Surgical shed. Re-solve on the true network and repeat if the linear estimate was short.
   const targets = new Map();
+  const reasons = new Map();
   for (let pass = 0; pass < 4; pass++) {
     const trial = cloneState(work);
     for (const [id, pct] of targets) setShed(trial, id, pct, 'auto');
     const r = evaluate(trial, env);
     if (!r.sheds.length) break;
-    for (const { i, mw } of r.sheds) {
+    for (const { i, mw, relieves } of r.sheds) {
       const n = trial.nodes[i];
+      if (relieves && !reasons.has(n.id)) reasons.set(n.id, relieves);
       const already = n.demandMw - n.servedMw;
       const pct = Math.min(100, Math.ceil(((already + mw) / Math.max(0.01, n.demandMw)) * 100));
       targets.set(n.id, Math.max(pct, targets.get(n.id) || 0));
@@ -553,7 +569,7 @@ export function planStabilization(state, env) {
     sheds.push({ n, pct: w.shedPct, mw: (w.demandMw * w.shedPct) / 100, up: w.shedPct > n.shedPct });
   }
   for (const s of sheds.filter((x) => x.pct > 0).sort((a, b) => b.mw - a.mw)) {
-    note('SHED', `${s.n.name}: shed ${s.pct}% (${fmt(s.mw)})`, `Tier ${s.n.priorityTier}. Cheapest relief per customer for the binding limits.`);
+    note('SHED', `${s.n.name}: shed ${s.pct}% (${fmt(s.mw)})`, `Tier ${s.n.priorityTier}. Cheapest way to relieve ${reasons.get(s.n.id) || 'the binding limit'}.`);
   }
   const restored = sheds.filter((x) => x.pct === 0).map((x) => x.n.name);
   if (restored.length) note('RESTORE', `Restore full supply: ${restored.join(', ')}`, 'Every limit holds without this shed.');
