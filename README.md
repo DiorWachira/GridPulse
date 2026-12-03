@@ -45,9 +45,9 @@ A dispatcher has seconds to choose which batteries to discharge, which tie-switc
 | | |
 |---|---|
 | ![Cascade under way](docs/screenshots/01-evening-cascade.png) | ![Rebuilt by the stabilizer](docs/screenshots/03-rebuilt.png) |
-| *NNO-KAR at 143%: its relay opens in 1.4 s. NGR-KAR has already tripped.* | *After S: everything healthy back in service, 38 MW shed, 50.02 Hz.* |
+| *The situation line, pinned at the top, counts down the next relay. NGR-KAR has already tripped.* | *After S: everything healthy back in service, a small shed, frequency at nominal.* |
 | ![San Francisco heatwave on auto-pilot](docs/screenshots/04-sf-heatwave-autopilot.png) | ![First-run guide](docs/screenshots/05-guide.png) |
-| *San Francisco heatwave on auto-pilot. Each shed in the log names the limit it relieves.* | *Opt-in guide: a numbered aerial marker ball on a sagging cable.* |
+| *San Francisco heatwave on auto-pilot. The inspector says why Financial District is on reduced supply.* | *Opt-in guide: a numbered aerial marker ball on a sagging cable.* |
 | ![Help drawer](docs/screenshots/06-help.png) | ![Phone](docs/screenshots/07-phone.png) |
 | *Help drawer (`?`): part tours, keyboard map, glossary.* | *390 px phone.* |
 
@@ -59,6 +59,17 @@ A dispatcher has seconds to choose which batteries to discharge, which tie-switc
 | 18:15 Bulk transformer fire | A 220 kV circuit faults and is locked out. Flow reroutes through 66 kV paths that cannot carry it. |
 | 12:30 Sudden cloud-cover drop | Solar falls 75% from a clear sky. Batteries respond on droop while governors ramp. |
 | 15:00 Heatwave HVAC overload | Cooling adds 35% to homes and offices. Commercial transformers pass 110% and keep heating. |
+
+**How the page is laid out.** It scrolls, top to bottom, in the order you need things:
+
+1. **Command bar** (sticky): the clock, Pause, a *situation line* that always says what is wrong and what to do next, Auto-pilot and **Stabilize grid**. It stays in reach wherever you are on the page.
+2. **Crisis drills**, each with a one-line description of what it breaks.
+3. **Meters**: the reed frequency meter, and seven tiles that each say in plain words what they measure.
+4. **Map and inspector** side by side. Click anything on the map; the inspector names it, gives its status in a sentence, and puts a one-line explanation under every control.
+5. **Supply and demand** over 24 hours, with the time-of-day slider and day speed.
+6. **Hottest lines** next to the **decision log**, which you can filter to the stabilizer, the relays, or your own actions.
+
+![The whole desk, top to bottom](docs/screenshots/00-overview.png)
 
 **What you can do:** open and close any breaker or line switch, shed 25, 50 or 100% of a district, set a battery anywhere from full charge to full discharge, island a battery sector, scrub through the day, or press **S** to stabilize and **A** for auto-pilot. Every action and every relay operation goes into the decision log.
 
@@ -177,18 +188,18 @@ The structural analogue is the control-room mimic board and the physics of the l
 
 **Guide.** Twelve steps across the desk, opened from a one-time invitation. It has a cut-out veil (the target stays clickable), `n / N`, Back, Next and Finish, ×, keyboard ←/→/Esc, focus moved into the card with a focus trap, live announcements, and a card docked to the screen edge on phones. The help drawer holds part tours, a keyboard map, a glossary and a five-step "how it works".
 
-**States.** Live and simulated weather, total blackout ("City dark. Press S to rebuild"), a schematic map when WebGL, the CDN or tiles fail, an empty decision log, a themed 404 ("No supply at this address"), and refusals with reasons: a faulted line, an unsynchronised close, or a battery with nothing to island.
+**States.** Live and simulated weather, total blackout ("The city is dark. Press Stabilize grid to rebuild it…"), a schematic map when WebGL, the CDN or tiles fail, an empty decision log, a themed 404 ("No supply at this address"), and refusals with reasons: a faulted line, an unsynchronised close, or a battery with nothing to island.
 
 ## Testing
 
 ```powershell
 npm test               # 45 unit tests, about 3 s
-npx playwright test    # 17 browser tests
+npx playwright test    # 18 browser tests
 ```
 
 **Unit** (`node --test`): exact network sizes and schema; Kirchhoff's law at every bus at every hour; flow splitting by 1/x; relay at 3.0 s and not at 2.9 s; df/dt matching (P_gen − P_load)/M exactly; UFLS sparing Tier 1; frequency settling after a disturbance; synchro-check; locked-out faults; SAIDI and SAIFI arithmetic; battery energy and efficiency; battery microgrids curtailing solar; black start; LP optimum and infeasibility; min cut on a worked graph. Every drill on both cities is held by a prompt stabilizer with no trip and Tier 1 at 100%, and a collapsed city is rebuilt by a late one. The uncontrolled evening peak does cascade. Plans never touch the live grid and never shed Tier 1.
 
-**End to end** (Playwright): cascade then rebuild; auto-pilot holding the evening peak; breaker, shed, battery and tie controls; a faulted line refusing to close; min-cut islanding; preset switch with no leaked state; scrubber, chart keyboard readout and table; live and offline weather; the guide (invite → steps → Esc → never shown again, and *Not now*); the help drawer; 390 px with no overflow and a docked guide; MapLibre and deck.gl starting with tiles blocked; the 404; and a WCAG 2.2 AA audit with axe in calm, crisis and help states. Tests wait on the simulation clock, not wall time. CI runs both suites on every push.
+**End to end** (Playwright): cascade then rebuild; auto-pilot holding the evening peak; breaker, shed, battery and tie controls; a faulted line refusing to close; min-cut islanding; preset switch with no leaked state; scrubber, chart keyboard readout and table; live and offline weather; the guide (invite → steps → Esc → never shown again, and *Not now*); the help drawer; 390 px with no overflow and a docked guide; MapLibre and deck.gl starting with tiles blocked; the 404; the situation line, drill states, inspector heading and log filter; and a WCAG 2.2 AA audit with axe in calm, crisis and help states. Tests wait on the simulation clock, not wall time. CI runs both suites on every push.
 
 ## Run it and deploy it
 

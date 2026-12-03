@@ -40,18 +40,22 @@ async function until(page, fn, timeout = 240_000) {
   }
   throw new Error(`timed out waiting for ${fn}`);
 }
-const shot = (page, name) => page.screenshot({ path: `${OUT}/${name}.png`, timeout: 120_000 });
+const shot = (page, name, opts = {}) => page.screenshot({ path: `${OUT}/${name}.png`, timeout: 120_000, ...opts });
+/** Frame the map: the sticky command bar stays pinned above it. */
+const toMap = (page) => page.evaluate(() => document.getElementById('workspace').scrollIntoView({ block: 'start' }));
 
 try {
   // 1–2: the evening cascade, unattended, with GIF frames along the way.
   {
-    const page = await open('/#grid=nairobi&t=1170');
+    const page = await open('/#grid=nairobi&t=1020');
+    await shot(page, '00-overview', { fullPage: true });
     await page.keyboard.press('1');
+    await toMap(page);
     let i = 0;
     let shotCascade = false;
     const start = await clock(page);
     while ((await clock(page)) - start < 34) {
-      if (FRAMES) await page.screenshot({ path: `${FRAMES}/f${String(i++).padStart(3, '0')}.png`, clip: { x: 0, y: 96, width: 1440, height: 560 } });
+      if (FRAMES) await page.screenshot({ path: `${FRAMES}/f${String(i++).padStart(3, '0')}.png` });
       const s = await page.evaluate(() => ({ trips: globalThis.gridpulse.state.metrics.trips, hot: globalThis.gridpulse.state.feeders.some((f) => f.overloadS > 1.5) }));
       if (!shotCascade && s.trips >= 1 && s.hot) {
         await shot(page, '01-evening-cascade');
@@ -66,7 +70,7 @@ try {
       await page.keyboard.press('s');
       const c = await clock(page);
       await until(page, `globalThis.gridpulse.state.clockS > ${c + 2}`);
-      if (FRAMES) for (let j = 0; j < 2; j++) await page.screenshot({ path: `${FRAMES}/f${String(i++).padStart(3, '0')}.png`, clip: { x: 0, y: 96, width: 1440, height: 560 } });
+      if (FRAMES) for (let j = 0; j < 2; j++) await page.screenshot({ path: `${FRAMES}/f${String(i++).padStart(3, '0')}.png` });
     }
     await shot(page, '03-rebuilt');
     await page.context().close();
@@ -77,9 +81,11 @@ try {
     const page = await open('/#grid=sanfrancisco&t=900');
     await page.keyboard.press('a');
     await page.keyboard.press('4');
+    await toMap(page);
     const c = await clock(page);
     await until(page, `globalThis.gridpulse.state.clockS > ${c + 12}`);
     await page.locator('#assetSelect').selectOption({ label: 'Financial District' });
+    await toMap(page);
     await page.waitForTimeout(1500);
     await shot(page, '04-sf-heatwave-autopilot');
     await page.context().close();
