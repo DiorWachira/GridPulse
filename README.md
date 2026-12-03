@@ -66,6 +66,8 @@ A dispatcher has seconds to choose which batteries to discharge, which tie-switc
 2. **Crisis drills**, each with a one-line description of what it breaks.
 3. **Meters**: the reed frequency meter, and seven tiles that each say in plain words what they measure.
 4. **Map and inspector** side by side. Click anything on the map; the inspector names it, gives its status in a sentence, and puts a one-line explanation under every control.
+
+**Map interactions.** The page scrolls past the map: zoom with **Ctrl + scroll** (⌘ on a Mac) and pan on a phone with two fingers, so the map never traps the page. Hovering lights up the line or node under the pointer, with a tooltip whose numbers keep updating and a loading bar. Clicking selects with a ripple and a breathing ring. Picking an asset from the list or the hottest lines glides the map to it if it is off screen, and **F** (or the corner button) fits the whole grid again. Colours and sizes ease between solver updates, flow pulses run at the display's frame rate, overlapping labels give way to the more important name, and switching city crossfades. Under reduced motion all of it is still and instant.
 5. **Supply and demand** over 24 hours, with the time-of-day slider and day speed.
 6. **Hottest lines** next to the **decision log**, which you can filter to the stabilizer, the relays, or your own actions.
 
@@ -194,7 +196,7 @@ The structural analogue is the control-room mimic board and the physics of the l
 
 ```powershell
 npm test               # 45 unit tests, about 3 s
-npx playwright test    # 18 browser tests
+npx playwright test    # 20 browser tests
 ```
 
 **Unit** (`node --test`): exact network sizes and schema; Kirchhoff's law at every bus at every hour; flow splitting by 1/x; relay at 3.0 s and not at 2.9 s; df/dt matching (P_gen − P_load)/M exactly; UFLS sparing Tier 1; frequency settling after a disturbance; synchro-check; locked-out faults; SAIDI and SAIFI arithmetic; battery energy and efficiency; battery microgrids curtailing solar; black start; LP optimum and infeasibility; min cut on a worked graph. Every drill on both cities is held by a prompt stabilizer with no trip and Tier 1 at 100%, and a collapsed city is rebuilt by a late one. The uncontrolled evening peak does cascade. Plans never touch the live grid and never shed Tier 1.
