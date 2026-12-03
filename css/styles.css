@@ -201,10 +201,19 @@ select { width: 100%; min-width: 0; background: var(--panel-2); border: 1px soli
 .k.crit { border-color: var(--crit); }
 .k.out { border-top: 2px dashed var(--steel); }
 .k.cyan { width: 11px; height: 11px; border: 2px solid var(--cyan); border-radius: 50%; }
-.tip { position: absolute; z-index: 6; pointer-events: none; background: var(--panel-2); border: 1px solid var(--line-strong); padding: 8px 12px; font-size: var(--t-sm); max-width: 270px; border-radius: 3px; box-shadow: 0 1px 2px #0008, 0 8px 20px #0007; }
-.tip b { display: block; font-size: var(--t-md); }
-.tip .num { display: block; color: var(--ink-2); font-size: 14px; }
-.tip .cue { display: block; color: var(--ink-3); font-size: 14px; margin-top: 2px; }
+.tip {
+  position: absolute; left: 0; top: 0; z-index: 6; pointer-events: none; min-width: 190px; max-width: 280px;
+  background: var(--panel-3); border: 1px solid var(--line-strong); padding: 9px 12px 10px; font-size: var(--t-sm); border-radius: 3px;
+  box-shadow: 0 1px 2px #0009, 0 10px 24px #0008; opacity: 0; transition: opacity 0.12s var(--ease); will-change: transform;
+}
+.tip.on { opacity: 1; }
+.tip b { display: block; font-size: var(--t-md); line-height: 1.2; }
+.tip .tip-line { display: block; color: var(--ink-2); font-size: 15px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.tip .cue { display: block; color: var(--ink-3); font-size: 13.5px; margin-top: 6px; }
+.tip-meter { display: block; height: 5px; margin-top: 7px; background: #1e293b; position: relative; overflow: hidden; }
+.tip-meter i { position: absolute; inset: 0 auto 0 0; background: var(--ok); transition: width 0.3s var(--ease); }
+.tip-meter i[data-band='warn'] { background: var(--warn); }
+.tip-meter i[data-band='crit'] { background: var(--crit); }
 .map-note { position: absolute; right: 12px; bottom: 34px; z-index: 4; background: var(--panel); border: 1px solid var(--line); padding: 4px 9px; font-size: var(--t-sm); color: var(--ink-2); border-radius: 3px; }
 .schematic { width: 100%; height: 100%; display: block; }
 .schematic [data-id] { cursor: pointer; }
@@ -214,6 +223,14 @@ select { width: 100%; min-width: 0; background: var(--panel-2); border: 1px soli
 .map .maplibregl-ctrl-group { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 3px; box-shadow: none; }
 .map .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
 .map .maplibregl-ctrl-icon { filter: invert(0.85); }
+.map .maplibregl-ctrl-group button { width: 34px; height: 34px; }
+.map .maplibregl-ctrl-group button:hover { background: var(--panel-3); }
+.map .gp-fit { display: grid; place-items: center; color: #d5dde8; }
+/* The "hold Ctrl to zoom" hint, in the desk's own voice and colours. */
+.map .maplibregl-cooperative-gesture-screen { background: #080c14bd; color: var(--ink); font: 600 22px/1.25 var(--sans); text-align: center; }
+.sc-line, .sc-node { transition: stroke 0.45s var(--ease), stroke-width 0.2s var(--ease), fill 0.2s var(--ease), opacity 0.45s var(--ease); }
+.sc-node.is-selected { animation: sc-breathe 1.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes sc-breathe { 50% { transform: scale(1.14); } }
 
 .inspector { display: flex; flex-direction: column; }
 .inspector .section-head { display: grid; gap: 10px; }
