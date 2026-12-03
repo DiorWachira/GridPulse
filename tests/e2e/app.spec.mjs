@@ -118,6 +118,19 @@ test('a faulted line refuses to close and says why', async ({ app: { page } }) =
   await expect(page.locator('#log')).toContainText('REFUSED');
 });
 
+test('schematic hover shows a live tooltip and a click inspects', async ({ app: { page } }) => {
+  await page.goto('/');
+  await ready(page);
+  const node = page.locator('.schematic circle[data-id="NBO-KNH"]');
+  await node.hover();
+  await expect(page.locator('#tip')).toHaveClass(/on/);
+  await expect(page.locator('#tip')).toContainText('Kenyatta National Hospital');
+  await node.click();
+  await expect(page.locator('#inspectorBody h3')).toHaveText('Kenyatta National Hospital');
+  await page.mouse.move(5, 5);
+  await expect(page.locator('#tip')).not.toHaveClass(/on/);
+});
+
 test('islanding a battery sector separates it', async ({ app: { page } }) => {
   await page.goto('/#grid=nairobi&t=120');
   await ready(page);
@@ -234,6 +247,54 @@ test.describe('with map libraries', () => {
     await expect(page.locator('#map canvas')).toHaveCount(2);
     await simSeconds(page, 4);
     await expect(page.locator('#hz')).toHaveText(/^(49\.|50\.)/);
+  });
+
+  test('the map lets the page scroll, zooms with Ctrl, picks on click and follows list picks', async ({ app: { page } }) => {
+    await page.goto('/');
+    await ready(page);
+    await page.locator('#workspace').scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.getElementById('workspace').scrollIntoView({ block: 'start' }));
+    const box = await page.locator('#map').boundingBox();
+    const mid = { x: box.x + box.width / 2, y: box.y + Math.min(box.height, 500) / 2 };
+    const zoom = () => page.evaluate(() => globalThis.gridpulse.map.zoom());
+    const z0 = await zoom();
+    const y0 = await page.evaluate(() => scrollY);
+
+    await page.mouse.move(mid.x, mid.y);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y0);
+    expect(await zoom()).toBeCloseTo(z0, 2);
+
+    await page.evaluate(() => document.getElementById('workspace').scrollIntoView({ block: 'start' }));
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -300);
+    await page.keyboard.up('Control');
+    await expect.poll(zoom).toBeGreaterThan(z0 + 0.1);
+
+    await page.keyboard.press('f');
+    await expect.poll(zoom).toBeLessThan(z0 + 0.05);
+
+    const map = await page.locator('#map').boundingBox();
+    const pt = await page.evaluate(() => {
+      const q = globalThis.gridpulse.map.project(globalThis.gridpulse.state.nodes.find((n) => n.code === 'NNO').coords);
+      return { x: q.x, y: q.y };
+    });
+    await page.mouse.move(map.x + pt.x, map.y + pt.y);
+    await expect(page.locator('#tip')).toHaveClass(/on/, { timeout: 20_000 });
+    await expect(page.locator('#tip')).toContainText('Nairobi North');
+    await page.mouse.click(map.x + pt.x, map.y + pt.y);
+    await expect(page.locator('#inspectorBody h3')).toHaveText('Nairobi North 220 kV', { timeout: 20_000 });
+
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -900);
+    await page.keyboard.up('Control');
+    await expect.poll(zoom).toBeGreaterThan(z0 + 0.5);
+    const c0 = await page.evaluate(() => globalThis.gridpulse.map.center());
+    await page.locator('#assetSelect').selectOption({ label: 'Syokimau Solar Farm' });
+    await expect.poll(async () => {
+      const c = await page.evaluate(() => globalThis.gridpulse.map.center());
+      return Math.hypot(c[0] - c0[0], c[1] - c0[1]);
+    }).toBeGreaterThan(0.02);
   });
 });
 
