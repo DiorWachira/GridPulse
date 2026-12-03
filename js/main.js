@@ -45,7 +45,7 @@ const reed = createReedMeter();
 const tiles = createTiles();
 const log = createLog();
 const chart = createStripChart({ canvas: $('chart'), tip: $('chartTip') });
-const spans = createSpans((f) => select({ feeder: f.id }, { reveal: true }));
+const spans = createSpans((f) => select({ feeder: f.id }, { reveal: true, focusMap: true }));
 const guide = createGuide({ onBusy: (busy) => document.body.classList.toggle('touring', busy) });
 drawCrossarm($('crossarm'));
 
@@ -177,7 +177,7 @@ function outcome(r, kind, text, why) {
 
 const act = {
   state: () => sim.state,
-  select: (ref) => select(ref),
+  select: (ref) => select(ref, { focusMap: true }),
   breaker(id, closed) {
     const n = solver.nodeById(sim.state, id);
     outcome(solver.setBreaker(sim.state, id, closed), 'OPERATOR', `${closed ? 'Close' : 'Open'} breaker at ${n.name}`);
@@ -215,11 +215,15 @@ const act = {
 
 const inspector = createInspector({ act });
 
-function select(ref, { reveal = false } = {}) {
+/**
+ * Select an asset. `reveal` scrolls the inspector into view when it is off screen (a pick on the map
+ * on a phone, or from the hottest lines). `focusMap` brings the asset into view on the map when it
+ * was picked somewhere else.
+ */
+function select(ref, { reveal = false, focusMap = false } = {}) {
   if (!ref) return;
   inspector.select(ref, sim.state);
-  map?.select(ref);
-  // On a narrow screen the inspector sits below the map: bring it into view after a pick.
+  map?.select(ref, { reveal: focusMap });
   if (reveal) {
     const r = $('inspector').getBoundingClientRect();
     if (r.top > window.innerHeight - 120 || r.bottom < 0) $('inspector').scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
@@ -483,6 +487,7 @@ document.addEventListener('keydown', (ev) => {
     setPaused(!sim.paused);
   } else if (key === 's') stabilize();
   else if (key === 'a') setAutopilot(!sim.autopilot);
+  else if (key === 'f') map?.fit({ animate: true });
   else if (key === 'g') loadNetwork(Object.keys(NETWORKS).find((k) => k !== sim.net.id));
   else if (/^[1-4]$/.test(key)) startDrill(ids[Number(key) - 1]);
 });
@@ -521,7 +526,7 @@ function boot() {
   });
   guide.offer();
   // Read-only handle for tests and for anyone curious in the console.
-  globalThis.gridpulse = Object.freeze({ get state() { return sim.state; }, get minutes() { return sim.minutes; } });
+  globalThis.gridpulse = Object.freeze({ get state() { return sim.state; }, get minutes() { return sim.minutes; }, get map() { return map?.debug; } });
 }
 
 boot();
